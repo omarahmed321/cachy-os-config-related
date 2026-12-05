@@ -83,7 +83,9 @@ DESC_MOD3="Configures floating Glassmorphism Waybar & wallpaper scheme:
 
 if prompt_module "3. Waybar Glassmorphism & Paper Wallpaper" "$DESC_MOD3"; then
     echo -e "${GREEN}[+] Applying Waybar Glassmorphism & Wallpaper...${NC}"
-    if [ -f "$SCRIPT_DIR/omar-fav-setup.sh" ]; then
+    if [ -f "$SCRIPT_DIR/setup-waybar-custom.sh" ]; then
+        bash "$SCRIPT_DIR/setup-waybar-custom.sh"
+    elif [ -f "$SCRIPT_DIR/omar-fav-setup.sh" ]; then
         bash "$SCRIPT_DIR/omar-fav-setup.sh"
     elif [ -f "$HOME/.local/share/bin/omar-fav-setup.sh" ]; then
         bash "$HOME/.local/share/bin/omar-fav-setup.sh"
