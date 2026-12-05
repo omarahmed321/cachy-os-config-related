@@ -22,14 +22,14 @@ def patch_file(filepath):
     # Normalize line endings to LF
     content = content.replace('\r\n', '\n')
 
-    # Patch 1: set_wiphy_params
+    # Patch 1: set_wiphy_params (idempotent)
     target1 = "static int cfg80211_rtw_set_wiphy_params(struct wiphy *wiphy, u32 changed)"
     replacement1 = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
 static int cfg80211_rtw_set_wiphy_params(struct wiphy *wiphy, int changed_param, u32 changed)
 #else
 static int cfg80211_rtw_set_wiphy_params(struct wiphy *wiphy, u32 changed)
 #endif"""
-    if target1 in content:
+    if target1 in content and "cfg80211_rtw_set_wiphy_params(struct wiphy *wiphy, int changed_param" not in content:
         content = content.replace(target1, replacement1)
         print("  - Applied set_wiphy_params patch")
 
@@ -181,6 +181,330 @@ static int cfg80211_rtw_set_wiphy_params(struct wiphy *wiphy, u32 changed)
             content = content.replace(target4_var, replacement4)
             print("  - Applied set_monitor_channel patch (spaces variant)")
 
+    # Patch 5: Linux 7.0+ cfg80211_ops net_device -> wireless_dev and cookie value changes
+    if "KERNEL_VERSION(7, 0, 0)" not in content:
+        # 5a. cfg80211_new_sta & cfg80211_del_sta
+        old_new_sta = "\t\tcfg80211_new_sta(ndev, get_addr2_ptr(pmgmt_frame), &sinfo, GFP_ATOMIC);"
+        new_new_sta = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\t\tcfg80211_new_sta(pwdev, get_addr2_ptr(pmgmt_frame), &sinfo, GFP_ATOMIC);
+#else
+\t\tcfg80211_new_sta(ndev, get_addr2_ptr(pmgmt_frame), &sinfo, GFP_ATOMIC);
+#endif"""
+        if old_new_sta in content:
+            content = content.replace(old_new_sta, new_new_sta)
+
+        old_del_sta = "\tcfg80211_del_sta(ndev, da, GFP_ATOMIC);"
+        new_del_sta = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tcfg80211_del_sta(wdev, da, GFP_ATOMIC);
+#else
+\tcfg80211_del_sta(ndev, da, GFP_ATOMIC);
+#endif"""
+        if old_del_sta in content:
+            content = content.replace(old_del_sta, new_del_sta)
+
+        # 5b. add_key
+        old_add_key = """static int cfg80211_rtw_add_key(struct wiphy *wiphy, struct net_device *ndev
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+\t, int link_id
+#endif
+\t, u8 key_index
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+\t, bool pairwise
+#endif
+\t, const u8 *mac_addr, struct key_params *params)
+{"""
+        new_add_key = """static int cfg80211_rtw_add_key(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct wireless_dev *wdev
+#else
+\tstruct net_device *ndev
+#endif
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+\t, int link_id
+#endif
+\t, u8 key_index
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+\t, bool pairwise
+#endif
+\t, const u8 *mac_addr, struct key_params *params)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        if old_add_key in content:
+            content = content.replace(old_add_key, new_add_key)
+
+        # 5c. get_key
+        old_get_key = """static int cfg80211_rtw_get_key(struct wiphy *wiphy, struct net_device *ndev
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+\t, int link_id
+#endif
+\t, u8 keyid
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+\t, bool pairwise
+#endif
+\t, const u8 *mac_addr, void *cookie
+\t, void (*callback)(void *cookie, struct key_params *))
+{"""
+        new_get_key = """static int cfg80211_rtw_get_key(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct wireless_dev *wdev
+#else
+\tstruct net_device *ndev
+#endif
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+\t, int link_id
+#endif
+\t, u8 keyid
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+\t, bool pairwise
+#endif
+\t, const u8 *mac_addr, void *cookie
+\t, void (*callback)(void *cookie, struct key_params *))
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        if old_get_key in content:
+            content = content.replace(old_get_key, new_get_key)
+
+        # 5d. del_key
+        old_del_key = """static int cfg80211_rtw_del_key(struct wiphy *wiphy, struct net_device *ndev,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+\t\t\t\tint link_id,
+#endif
+\t\t\t\tu8 key_index, bool pairwise, const u8 *mac_addr)
+#else\t/* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
+\t\t\t\tu8 key_index, const u8 *mac_addr)
+#endif /* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
+{"""
+        new_del_key = """static int cfg80211_rtw_del_key(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\t\t\t\tstruct wireless_dev *wdev,
+#else
+\t\t\t\tstruct net_device *ndev,
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+\t\t\t\tint link_id,
+#endif
+\t\t\t\tu8 key_index, bool pairwise, const u8 *mac_addr)
+#else\t/* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
+\t\t\t\tu8 key_index, const u8 *mac_addr)
+#endif /* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        if old_del_key in content:
+            content = content.replace(old_del_key, new_del_key)
+
+        # 5e. get_station
+        old_get_sta = """static int cfg80211_rtw_get_station(struct wiphy *wiphy,
+\tstruct net_device *ndev,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+\tu8 *mac,
+#else
+\tconst u8 *mac,
+#endif
+\tstruct station_info *sinfo)
+{"""
+        new_get_sta = """static int cfg80211_rtw_get_station(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct wireless_dev *wdev,
+#else
+\tstruct net_device *ndev,
+#endif
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+\tu8 *mac,
+#else
+\tconst u8 *mac,
+#endif
+\tstruct station_info *sinfo)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        if old_get_sta in content:
+            content = content.replace(old_get_sta, new_get_sta)
+
+        # 5f. add_station
+        old_add_sta = """static int\tcfg80211_rtw_add_station(struct wiphy *wiphy, struct net_device *ndev,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+\tu8 *mac,
+#else
+\tconst u8 *mac,
+#endif
+\tstruct station_parameters *params)
+{"""
+        new_add_sta = """static int\tcfg80211_rtw_add_station(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct wireless_dev *wdev,
+#else
+\tstruct net_device *ndev,
+#endif
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+\tu8 *mac,
+#else
+\tconst u8 *mac,
+#endif
+\tstruct station_parameters *params)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        if old_add_sta in content:
+            content = content.replace(old_add_sta, new_add_sta)
+
+        # 5g. del_station
+        old_del_sta_cb = """static int\tcfg80211_rtw_del_station(struct wiphy *wiphy, struct net_device *ndev,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+\tu8 *mac
+#elif (LINUX_VERSION_CODE < KERNEL_VERSION(3, 19, 0))
+\tconst u8 *mac
+#else
+\tstruct station_del_parameters *params
+#endif
+)
+{"""
+        new_del_sta_cb = """static int\tcfg80211_rtw_del_station(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct wireless_dev *wdev,
+#else
+\tstruct net_device *ndev,
+#endif
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+\tu8 *mac
+#elif (LINUX_VERSION_CODE < KERNEL_VERSION(3, 19, 0))
+\tconst u8 *mac
+#else
+\tstruct station_del_parameters *params
+#endif
+)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        if old_del_sta_cb in content:
+            content = content.replace(old_del_sta_cb, new_del_sta_cb)
+
+        # 5h. change_station
+        old_chg_sta = """static int\tcfg80211_rtw_change_station(struct wiphy *wiphy, struct net_device *ndev,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+\tu8 *mac,
+#else
+\tconst u8 *mac,
+#endif
+\tstruct station_parameters *params)
+{"""
+        new_chg_sta = """static int\tcfg80211_rtw_change_station(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct wireless_dev *wdev,
+#else
+\tstruct net_device *ndev,
+#endif
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 16, 0))
+\tu8 *mac,
+#else
+\tconst u8 *mac,
+#endif
+\tstruct station_parameters *params)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        if old_chg_sta in content:
+            content = content.replace(old_chg_sta, new_chg_sta)
+
+        # 5i. dump_station
+        old_dump_sta = """static int\tcfg80211_rtw_dump_station(struct wiphy *wiphy, struct net_device *ndev,
+\t\tint idx, u8 *mac, struct station_info *sinfo)
+{"""
+        new_dump_sta = """static int\tcfg80211_rtw_dump_station(struct wiphy *wiphy,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\t\tstruct wireless_dev *wdev,
+#else
+\t\tstruct net_device *ndev,
+#endif
+\t\tint idx, u8 *mac, struct station_info *sinfo)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -ENOENT;
+#endif"""
+        if old_dump_sta in content:
+            content = content.replace(old_dump_sta, new_dump_sta)
+
+        # 5j. remain_on_channel cookie + rx_addr
+        old_roch_sig = "\tunsigned int duration, u64 *cookie)"
+        new_roch_sig = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tunsigned int duration, u64 cookie, const u8 *rx_addr)
+#else
+\tunsigned int duration, u64 *cookie)
+#endif"""
+        if old_roch_sig in content:
+            content = content.replace(old_roch_sig, new_roch_sig)
+
+        old_roch_body = """\t*cookie = ATOMIC_INC_RETURN(&pcfg80211_wdinfo->ro_ch_cookie_gen);
+
+\tRTW_INFO(FUNC_ADPT_FMT"%s ch:%u duration:%d, cookie:0x%llx\\n"
+\t\t, FUNC_ADPT_ARG(padapter), wdev == wiphy_to_pd_wdev(wiphy) ? " PD" : ""
+\t\t, remain_ch, duration, *cookie);"""
+        new_roch_body = """#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 0, 0))
+\t*cookie = ATOMIC_INC_RETURN(&pcfg80211_wdinfo->ro_ch_cookie_gen);
+#define rtw_roch_cookie (*cookie)
+#else
+#define rtw_roch_cookie cookie
+#endif
+
+\tRTW_INFO(FUNC_ADPT_FMT"%s ch:%u duration:%d, cookie:0x%llx\\n"
+\t\t, FUNC_ADPT_ARG(padapter), wdev == wiphy_to_pd_wdev(wiphy) ? " PD" : ""
+\t\t, remain_ch, duration, rtw_roch_cookie);"""
+        if old_roch_body in content:
+            content = content.replace(old_roch_body, new_roch_body)
+            content = content.replace("pcfg80211_wdinfo->remain_on_ch_cookie = *cookie;", "pcfg80211_wdinfo->remain_on_ch_cookie = rtw_roch_cookie;")
+            content = content.replace("rtw_cfg80211_ready_on_channel(wdev, *cookie, channel, channel_type, duration, GFP_KERNEL);", "rtw_cfg80211_ready_on_channel(wdev, rtw_roch_cookie, channel, channel_type, duration, GFP_KERNEL);\n#undef rtw_roch_cookie")
+
+        # 5k. mgmt_tx cookie
+        old_mgmt_sig = """#else
+\tstruct cfg80211_mgmt_tx_params *params,
+#endif
+\tu64 *cookie)"""
+        new_mgmt_sig = """#else
+\tstruct cfg80211_mgmt_tx_params *params,
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tu64 cookie)
+#else
+\tu64 *cookie)
+#endif"""
+        if old_mgmt_sig in content:
+            content = content.replace(old_mgmt_sig, new_mgmt_sig)
+
+        old_mgmt_cookie = """\t/* cookie generation */
+\t*cookie = (unsigned long) buf;"""
+        new_mgmt_cookie = """#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 0, 0))
+\t/* cookie generation */
+\t*cookie = (unsigned long) buf;
+#define rtw_mgmt_cookie (*cookie)
+#else
+#define rtw_mgmt_cookie cookie
+#endif"""
+        if old_mgmt_cookie in content:
+            content = content.replace(old_mgmt_cookie, new_mgmt_cookie)
+            content = content.replace("rtw_cfg80211_mgmt_tx_status(wdev, *cookie, buf, len, ack, GFP_KERNEL);", "rtw_cfg80211_mgmt_tx_status(wdev, rtw_mgmt_cookie, buf, len, ack, GFP_KERNEL);")
+            content = content.replace("cfg80211_action_tx_status(ndev, *cookie, buf, len, ack, GFP_KERNEL);", "cfg80211_action_tx_status(ndev, rtw_mgmt_cookie, buf, len, ack, GFP_KERNEL);\n#undef rtw_mgmt_cookie")
+
+        print("  - Applied Linux 7.0+ cfg80211_ops compatibility patches")
+
     with open(filepath, 'w', encoding='utf-8') as f:
         f.write(content)
     print("Patching completed.")
@@ -267,9 +591,50 @@ def patch_headers(target_dir):
 #ifndef from_timer
 #define from_timer timer_container_of
 #endif
+#endif
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+static inline char *rtw_compat_strncpy(char *dest, const char *src, size_t count)
+{
+	size_t i;
+	for (i = 0; i < count && src[i] != '\0'; i++)
+		dest[i] = src[i];
+	for (; i < count; i++)
+		dest[i] = '\0';
+	return dest;
+}
+#ifndef strncpy
+#define strncpy rtw_compat_strncpy
+#endif
 #endif"""
             content = content.replace("#include <linux/version.h>", replacement)
-            print("  - Added timer/delete compatibility patch to osdep_service_linux.h")
+            print("  - Added timer/delete/strncpy compatibility patch to osdep_service_linux.h")
+            with open(osdep_path, 'w', encoding='utf-8') as f:
+                f.write(content)
+        elif "rtw_compat_strncpy" not in content and "#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0)" in content:
+            anchor = """#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0)
+#ifndef from_timer
+#define from_timer timer_container_of
+#endif
+#endif"""
+            replacement = anchor + """
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+static inline char *rtw_compat_strncpy(char *dest, const char *src, size_t count)
+{
+	size_t i;
+	for (i = 0; i < count && src[i] != '\0'; i++)
+		dest[i] = src[i];
+	for (; i < count; i++)
+		dest[i] = '\0';
+	return dest;
+}
+#ifndef strncpy
+#define strncpy rtw_compat_strncpy
+#endif
+#endif"""
+            content = content.replace(anchor, replacement)
+            print("  - Added strncpy compatibility patch to osdep_service_linux.h")
             with open(osdep_path, 'w', encoding='utf-8') as f:
                 f.write(content)
 
@@ -327,6 +692,18 @@ struct sha256_state_rtk"""
             content = content.replace('#include "version.h"', '#include <linux/version.h>')
             print("  - Replaced #include \"version.h\" with <linux/version.h> in platform header")
             with open(platform_path, 'w', encoding='utf-8') as f:
+                f.write(content)
+
+    # 5. Patch rtw_br_ext.c (pppoe_hdr.tag removed from kernel uapi headers in modern kernels)
+    br_ext_path = find_file(target_dir, "rtw_br_ext.c", ["core"])
+    if br_ext_path:
+        print(f"Patching {br_ext_path}...")
+        with open(br_ext_path, 'r', encoding='utf-8', errors='ignore') as f:
+            content = f.read()
+        if "(unsigned char *)ph->tag" in content:
+            content = content.replace("(unsigned char *)ph->tag", "(unsigned char *)(ph + 1)")
+            print("  - Replaced ph->tag with (ph + 1) in rtw_br_ext.c")
+            with open(br_ext_path, 'w', encoding='utf-8') as f:
                 f.write(content)
 
 def main():

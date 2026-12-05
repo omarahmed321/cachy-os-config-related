@@ -95,13 +95,13 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
     visibility: collapse !important;
 }
 
-/* Solid Web Content Container (Prevents wallpaper leakage into web pages) */
+/* Web Content Container (Keeps light & dark sites rendering normally) */
 #appcontent,
 #tabbrowser-tabpanels,
 .browserSidebarContainer,
 #content-deck,
 #tabbrowser-deck {
-    background-color: #0e0f0e !important;
+    background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
 }
@@ -115,17 +115,17 @@ ZENCHROME
         # Write userContent.css
         cat << 'ZENCONTENT' > "$profile/chrome/userContent.css"
 /*
- * Zen Browser - Web Content Font & Page Optimization
+ * Zen Browser - Web Content Font & Clean Light/Dark Page Support
  */
 
-/* Empty / New Tab page background */
+/* Clean minimal dark glass look only on empty/new-tab pages */
 @-moz-document url("about:blank"), url("about:newtab"), url("about:home") {
     :root, body, html {
-        background-color: #0e0f0e !important;
+        background-color: #141619 !important;
     }
 }
 
-/* Smooth font rendering on all websites */
+/* Smooth font rendering without overriding website colors */
 @-moz-document url-prefix(http), url-prefix(https), url-prefix(about:) {
     body, p, span, a, li, h1, h2, h3, h4, h5, h6, input, textarea, button {
         -webkit-font-smoothing: antialiased !important;
@@ -140,8 +140,9 @@ ZENCONTENT
 // Enable userChrome.css customizations
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 
-// Enable native Linux window transparency in Zen Browser
-user_pref("browser.tabs.allow_transparent_browser", true);
+// Keep website canvases normal (white on light pages, dark on dark pages);
+// window transparency is handled cleanly by Hyprland compositor opacity + blur.
+user_pref("browser.tabs.allow_transparent_browser", false);
 user_pref("widget.transparent-windows", true);
 user_pref("zen.widget.linux.transparency", true);
 
@@ -188,6 +189,9 @@ ZENUSERJS
                 sed -i 's/user_pref("toolkit.legacyUserProfileCustomizations.stylesheets",.*/user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);/' "$PREFS_FILE"
             else
                 echo 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' >> "$PREFS_FILE"
+            fi
+            if grep -q "browser.tabs.allow_transparent_browser" "$PREFS_FILE"; then
+                sed -i 's/user_pref("browser.tabs.allow_transparent_browser",.*/user_pref("browser.tabs.allow_transparent_browser", false);/' "$PREFS_FILE"
             fi
         fi
     done

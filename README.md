@@ -13,23 +13,23 @@ To deploy your complete setup onto a fresh installation, you can run it either a
 ### Option 1: The Automated One-Liner (Recommended)
 Copy and paste this single command into your terminal to clone, enter, and execute the restorer automatically:
 ```bash
-git clone https://github.com/omarahmed321/cachyos-restore.git && cd cachyos-restore && chmod +x restore_my_setup.sh && ./restore_my_setup.sh
+git clone https://github.com/omarahmed321/cachy-os-config-related.git && cd cachy-os-config-related && chmod +x restore_my_setup.sh && ./restore_my_setup.sh
 ```
 
 ### Option 2: Run directly via `curl` (No manual cloning required)
 Since the restoration script is fully self-contained, you can execute it directly from the cloud without even cloning the repository manually:
 ```bash
-curl -sSL https://raw.githubusercontent.com/omarahmed321/cachyos-restore/main/restore_my_setup.sh | bash
+curl -sSL https://raw.githubusercontent.com/omarahmed321/cachy-os-config-related/main/restore_my_setup.sh | bash
 ```
 
 ### Option 3: Step-by-Step Execution
 If you prefer running each step individually:
 ```bash
 # 1. Clone the repository
-git clone https://github.com/omarahmed321/cachyos-restore.git
+git clone https://github.com/omarahmed321/cachy-os-config-related.git
 
 # 2. Enter the repository directory
-cd cachyos-restore
+cd cachy-os-config-related
 
 # 3. Make the script executable
 chmod +x restore_my_setup.sh

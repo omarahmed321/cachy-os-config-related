@@ -16,7 +16,14 @@ BOLD='\033[1m'
 NC='\033[0m' # No Color
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
-[ -z "$SCRIPT_DIR" -o "$SCRIPT_DIR" = "/bin" ] && SCRIPT_DIR="$HOME/cachyos-restore"
+[ -z "$SCRIPT_DIR" -o "$SCRIPT_DIR" = "/bin" ] && SCRIPT_DIR="$HOME/cachy-os-config-related"
+
+NON_INTERACTIVE=false
+for arg in "$@"; do
+    case "$arg" in
+        -y|--yes|--non-interactive) NON_INTERACTIVE=true ;;
+    esac
+done
 
 # Header block
 echo -e "${CYAN}${BOLD}"
@@ -51,6 +58,14 @@ verify_and_start_service() {
     echo -e "${CYAN}[*] Enabling and starting service: $service_name...${NC}"
     sudo systemctl daemon-reload 2>/dev/null || true
     sudo systemctl reset-failed "$service_name" 2>/dev/null || true
+    if [ "$service_name" = "sddm" ] && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; }; then
+        if sudo systemctl enable --force "$service_name" 2>/dev/null; then
+            echo -e "  - ${GREEN}[Enabled]${NC} $service_name enabled for next boot (live desktop session preserved)."
+        else
+            echo -e "${RED}[WARNING] Failed to enable $service_name.${NC}"
+        fi
+        return 0
+    fi
     if sudo systemctl enable --now "$service_name" 2>/dev/null; then
         echo -e "  - ${GREEN}[Active]${NC} $service_name service started successfully."
     else
@@ -74,16 +89,20 @@ fi
 # Detect CachyOS/Arch base
 if [ ! -f /etc/arch-release ]; then
     echo -e "${YELLOW}[WARNING] This script is designed for Arch Linux / CachyOS. Proceed with caution on other distributions!${NC}"
-    read -p " :: Press Enter to continue anyway, or Ctrl+C to abort..."
+    if [ "$NON_INTERACTIVE" != "true" ]; then
+        read -p " :: Press Enter to continue anyway, or Ctrl+C to abort..."
+    fi
 fi
 
 # Detect other Desktop Environments
 if [ -n "$XDG_CURRENT_DESKTOP" ] && [ "$XDG_CURRENT_DESKTOP" != "Hyprland" ]; then
     echo -e "${YELLOW}[WARNING] You are currently running the '$XDG_CURRENT_DESKTOP' desktop environment.${NC}"
-    read -p "Wanna start the setup? (This setup will change your desktop environment to Hyprland + HyDE) (y/n): " confirm_setup
-    if [[ ! "$confirm_setup" =~ ^[Yy]$ ]]; then
-        echo -e "${RED}[INFO] Installation aborted by user.${NC}"
-        exit 0
+    if [ "$NON_INTERACTIVE" != "true" ]; then
+        read -p "Wanna start the setup? (This setup will change your desktop environment to Hyprland + HyDE) (y/n): " confirm_setup
+        if [[ ! "$confirm_setup" =~ ^[Yy]$ ]]; then
+            echo -e "${RED}[INFO] Installation aborted by user.${NC}"
+            exit 0
+        fi
     fi
 fi
 
@@ -92,29 +111,38 @@ echo -e "\n${BLUE}${BOLD}=======================================================
 echo -e "${BLUE}${BOLD}           CachyOS + Hyprland Installation Manager            ${NC}"
 echo -e "${BLUE}${BOLD}==============================================================${NC}"
 
-# 1. Confirm overall installation
-read -p "Do you want to run the full system restoration setup? (y/n) [y]: " main_confirm
-main_confirm="${main_confirm:-y}"
-if [[ ! "$main_confirm" =~ ^[Yy]$ ]]; then
-    echo -e "${RED}[INFO] Setup aborted by user.${NC}"
-    exit 0
+if [ "$NON_INTERACTIVE" = "true" ]; then
+    echo -e "${CYAN}[INFO] Running in non-interactive mode (--yes): applying all modules automatically.${NC}"
+    main_confirm="y"
+    opt_install_pkgs="y"
+    opt_deploy_hyde="y"
+    opt_deploy_dots="y"
+    opt_helper_scripts="y"
+else
+    # 1. Confirm overall installation
+    read -p "Do you want to run the full system restoration setup? (y/n) [y]: " main_confirm
+    main_confirm="${main_confirm:-y}"
+    if [[ ! "$main_confirm" =~ ^[Yy]$ ]]; then
+        echo -e "${RED}[INFO] Setup aborted by user.${NC}"
+        exit 0
+    fi
+
+    # 2. Package installation preference
+    read -p "Do you want to install/upgrade required system packages? (y/n) [y]: " opt_install_pkgs
+    opt_install_pkgs="${opt_install_pkgs:-y}"
+
+    # 3. HyDE Desktop Environment framework deployment preference
+    read -p "Do you want to deploy/upgrade the HyDE Desktop Environment framework? (y/n) [y]: " opt_deploy_hyde
+    opt_deploy_hyde="${opt_deploy_hyde:-y}"
+
+    # 4. Desktop Custom Dotfiles deployment preference
+    read -p "Do you want to write/overwrite customized dotfiles (Hyprland, Waybar, Zsh, Kitty, Cava, VS Code, Zen)? (y/n) [y]: " opt_deploy_dots
+    opt_deploy_dots="${opt_deploy_dots:-y}"
+
+    # 5. Helper scripts (hotspot, nightlight, etc.) installation preference
+    read -p "Do you want to write/overwrite custom helper scripts (starthotspot.sh, nightlight-gui, display settings)? (y/n) [y]: " opt_helper_scripts
+    opt_helper_scripts="${opt_helper_scripts:-y}"
 fi
-
-# 2. Package installation preference
-read -p "Do you want to install/upgrade required system packages? (y/n) [y]: " opt_install_pkgs
-opt_install_pkgs="${opt_install_pkgs:-y}"
-
-# 3. HyDE Desktop Environment framework deployment preference
-read -p "Do you want to deploy/upgrade the HyDE Desktop Environment framework? (y/n) [y]: " opt_deploy_hyde
-opt_deploy_hyde="${opt_deploy_hyde:-y}"
-
-# 4. Desktop Custom Dotfiles deployment preference
-read -p "Do you want to write/overwrite customized dotfiles (Hyprland, Waybar, Zsh, Kitty, Cava, VS Code, Zen)? (y/n) [y]: " opt_deploy_dots
-opt_deploy_dots="${opt_deploy_dots:-y}"
-
-# 5. Helper scripts (hotspot, nightlight, etc.) installation preference
-read -p "Do you want to write/overwrite custom helper scripts (starthotspot.sh, nightlight-gui, display settings)? (y/n) [y]: " opt_helper_scripts
-opt_helper_scripts="${opt_helper_scripts:-y}"
 
 # 1. Detect/Install AUR Helper (yay/paru)
 echo -e "\n${BLUE}${BOLD}[1/5] Checking for AUR helper (yay/paru)...${NC}"
@@ -215,48 +243,59 @@ elif echo "$gpu_info" | grep -iq "intel"; then
 fi
 
 echo -e "\nAutomatically detected GPU Vendor: ${CYAN}${AUTO_GPU}${NC}"
-echo -e "Which graphics driver configuration would you like to use?"
-echo -e "1) Automatically detected (${AUTO_GPU})"
-echo -e "2) Nvidia proprietary drivers"
-echo -e "3) AMD open-source drivers"
-echo -e "4) Intel open-source drivers"
-echo -e "5) Skip GPU-specific drivers"
-read -p "Select choice [1-5] (Default 1): " gpu_choice
-gpu_choice="${gpu_choice:-1}"
+if [ "$NON_INTERACTIVE" = "true" ]; then
+    gpu_choice=1
+else
+    echo -e "Which graphics driver configuration would you like to use?"
+    echo -e "1) Automatically detected (${AUTO_GPU})"
+    echo -e "2) Nvidia proprietary drivers"
+    echo -e "3) AMD open-source drivers"
+    echo -e "4) Intel open-source drivers"
+    echo -e "5) Skip GPU-specific drivers"
+    read -p "Select choice [1-5] (Default 1): " gpu_choice
+    gpu_choice="${gpu_choice:-1}"
+fi
 
 GPU_VENDOR="$AUTO_GPU"
-if [ "$gpu_choice" -eq 2 ]; then
+if [ "$gpu_choice" -eq 2 ] 2>/dev/null; then
     GPU_VENDOR="nvidia"
-elif [ "$gpu_choice" -eq 3 ]; then
+elif [ "$gpu_choice" -eq 3 ] 2>/dev/null; then
     GPU_VENDOR="amd"
-elif [ "$gpu_choice" -eq 4 ]; then
+elif [ "$gpu_choice" -eq 4 ] 2>/dev/null; then
     GPU_VENDOR="intel"
-elif [ "$gpu_choice" -eq 5 ]; then
+elif [ "$gpu_choice" -eq 5 ] 2>/dev/null; then
     GPU_VENDOR="skip"
 fi
 echo -e "Using GPU driver configuration for: ${CYAN}${GPU_VENDOR}${NC}"
 
 REQUIRED_PACKAGES=(
-    hyprland waybar dunst rofi-wayland kitty firefox zen-browser-bin code dolphin yazi sddm-astronaut-theme
+    hyprland waybar dunst rofi kitty firefox zen-browser-bin code dolphin ark yazi sddm-astronaut-theme
     swaylock-effects-git wlogout cliphist hyprpicker hyprsunset hyprlock
-    grimblast-git slurp jq polkit-kde-agent eza awesome-terminal-fonts
+    grimblast-git slurp swappy jq polkit-kde-agent eza awesome-terminal-fonts
     ttf-meslo-nerd ttf-jetbrains-mono-nerd blueman bluez bluez-utils
     network-manager-applet brightnessctl pamixer playerctl udiskie
     nwg-look kvantum kvantum-qt5 qt5ct qt6ct qt5-wayland qt6-wayland qt6-5compat qt6-virtualkeyboard qt6-multimedia
-    awww parallel pacman-contrib imagemagick ffmpegthumbs kde-cli-tools
-    bc 8188eu-dkms-git antigravity antigravity-ide antigravity-cli prismlauncher cava tk python-gobject libadwaita
+    awww parallel pacman-contrib imagemagick ffmpegthumbs kde-cli-tools xdg-utils vim
+    bc 8188eu-dkms-git antigravity antigravity-cli prismlauncher cava tk python-gobject libadwaita
     wtype gnome-keyring ttf-cascadia-code-nerd python-pywal
     oh-my-zsh-git zsh-theme-powerlevel10k zsh-autosuggestions
     zsh-syntax-highlighting zsh-completions
     wl-clipboard qt5-graphicaleffects qt5-quickcontrols qt5-quickcontrols2
-    seahorse networkmanager zenity fastfetch bibata-cursor-theme-bin fzf cachyos-fish-config
+    seahorse networkmanager zenity fastfetch fzf cachyos-fish-config
     psmisc python dnsmasq hostapd iw sddm ananicy-cpp gammastep
 )
 
 # Dynamically add GPU drivers based on detected hardware
 if [ "$GPU_VENDOR" = "nvidia" ]; then
-    echo -e "${CYAN}Adding Nvidia proprietary drivers and Wayland support packages...${NC}"
-    REQUIRED_PACKAGES+=(nvidia-dkms nvidia-utils lib32-nvidia-utils egl-wayland libva-nvidia-driver)
+    echo -e "${CYAN}Checking Nvidia drivers and Wayland support packages...${NC}"
+    if ! pacman -Qq | grep -qE '^(linux-.*-nvidia|nvidia-open-dkms|nvidia-dkms)$'; then
+        if pacman -Si nvidia-open-dkms &>/dev/null; then
+            REQUIRED_PACKAGES+=(nvidia-open-dkms)
+        elif pacman -Si nvidia-dkms &>/dev/null; then
+            REQUIRED_PACKAGES+=(nvidia-dkms)
+        fi
+    fi
+    REQUIRED_PACKAGES+=(nvidia-utils lib32-nvidia-utils egl-wayland libva-nvidia-driver)
 elif [ "$GPU_VENDOR" = "amd" ]; then
     echo -e "${CYAN}Adding AMD open-source graphics and Vulkan driver packages...${NC}"
     REQUIRED_PACKAGES+=(mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon libva-mesa-driver lib32-libva-mesa-driver)
@@ -279,21 +318,25 @@ for pkg in "${REQUIRED_PACKAGES[@]}"; do
     if pacman -Qi "$pkg" &>/dev/null; then
         echo -e "  - ${GREEN}[Installed]${NC} $pkg"
     else
-        echo -e "  - ${YELLOW}[Missing]${NC} $pkg (queued)"
-        TO_INSTALL+=("$pkg")
+        if pacman -Si "$pkg" &>/dev/null || $AUR_HELPER -Si "$pkg" &>/dev/null; then
+            echo -e "  - ${YELLOW}[Missing]${NC} $pkg (queued)"
+            TO_INSTALL+=("$pkg")
+        else
+            echo -e "  - ${YELLOW}[Skip]${NC} $pkg not found in repos/AUR"
+        fi
     fi
 done
 
 if [ ${#TO_INSTALL[@]} -gt 0 ]; then
     echo -e "${YELLOW}\nInstalling missing packages using $AUR_HELPER...${NC}"
     fix_pacman_lock
-    if ! $AUR_HELPER -S --noconfirm "${TO_INSTALL[@]}"; then
+    if ! $AUR_HELPER -S --noconfirm --needed "${TO_INSTALL[@]}"; then
         echo -e "${YELLOW}[WARNING] Batch installation failed. Falling back to installing packages individually to ensure maximum coverage...${NC}"
         FAILED_PACKAGES=()
         for pkg in "${TO_INSTALL[@]}"; do
             echo -e "${CYAN}Installing $pkg...${NC}"
             fix_pacman_lock
-            if ! $AUR_HELPER -S --noconfirm "$pkg"; then
+            if ! $AUR_HELPER -S --noconfirm --needed "$pkg"; then
                 echo -e "${RED}[ERROR] Failed to install $pkg${NC}"
                 FAILED_PACKAGES+=("$pkg")
             fi
@@ -335,39 +378,287 @@ fi
 fi
 
 if [[ "$opt_deploy_hyde" =~ ^[Yy]$ ]]; then
-# 3. Clone and Run HyDE (Hyprdots) Installer
+# 3. Clone and Deploy HyDE (Hyprdots) Framework Safely
 echo -e "\n${BLUE}${BOLD}[5/5] Deploying HyDE Desktop Environment Framework...${NC}"
 if [ -d "$HOME/hyde" ]; then
     echo -e "${GREEN}[OK] HyDE directory already exists at $HOME/hyde.${NC}"
 else
     echo -e "${CYAN}Cloning prasanthrangan/hyprdots repository to $HOME/hyde...${NC}"
-    git clone https://github.com/prasanthrangan/hyprdots.git "$HOME/hyde"
+    git clone --depth 1 https://github.com/prasanthrangan/hyprdots.git "$HOME/hyde"
     echo -e "${GREEN}[OK] Successfully cloned HyDE repository.${NC}"
 fi
 
-# Run the HyDE installer in default/non-interactive mode
-echo -e "${CYAN}Running the HyDE installer...${NC}"
-echo -e "${YELLOW}Note: Automating inputs for installer prompts (Grub theme, SDDM theme, and Flatpaks)...${NC}"
-cd "$HOME/hyde/Scripts" || exit
+# Extract HyDE fonts/themes archives non-interactively
+if [ -f "$HOME/hyde/Scripts/restore_fnt.sh" ]; then
+    echo -e "${CYAN}Extracting HyDE fonts and cursor/icon archives...${NC}"
+    bash "$HOME/hyde/Scripts/restore_fnt.sh" || true
+fi
 
-# Run install.sh with pre-seeded inputs to skip/default prompt timers
-# Enter/Skip Grub theme, Enter/Skip SDDM theme, and Answer 'n' to Flatpak apps
-export aurhlpr="$AUR_HELPER"
-export myShell="zsh"
-echo -e "\n\n\nn" | ./install.sh
+# Deploy HyDE base configs & scripts cleanly (without running broken install_pkg.sh/install_pre.sh)
+if [ -d "$HOME/hyde/Configs" ]; then
+    echo -e "${CYAN}Deploying HyDE base configurations and helper scripts...${NC}"
+    mkdir -p "$HOME/.config" "$HOME/.local/share/bin" "$HOME/.icons"
+    cp -rn "$HOME/hyde/Configs/.config/"* "$HOME/.config/" 2>/dev/null || true
+    cp -rf "$HOME/hyde/Configs/.local/share/bin/"* "$HOME/.local/share/bin/" 2>/dev/null || true
+    chmod +x "$HOME/.local/share/bin/"* 2>/dev/null || true
+    cp -rn "$HOME/hyde/Configs/.gtkrc-2.0" "$HOME/" 2>/dev/null || true
+    cp -rn "$HOME/hyde/Configs/.p10k.zsh" "$HOME/" 2>/dev/null || true
+    cp -rn "$HOME/hyde/Configs/.icons/"* "$HOME/.icons/" 2>/dev/null || true
+fi
+
+# Set Dolphin as default directory handler if available
+if command -v xdg-mime &>/dev/null && command -v dolphin &>/dev/null; then
+    xdg-mime default org.kde.dolphin.desktop inode/directory 2>/dev/null || true
+fi
+
+# Ensure oh-my-zsh plugins required by ~/.zshrc exist
+if [ -d /usr/share/oh-my-zsh/custom/plugins ]; then
+    for zplug in zsh-autosuggestions zsh-syntax-highlighting; do
+        if [ -d "/usr/share/zsh/plugins/$zplug" ] && [ ! -e "/usr/share/oh-my-zsh/custom/plugins/$zplug" ]; then
+            sudo ln -sf "/usr/share/zsh/plugins/$zplug" "/usr/share/oh-my-zsh/custom/plugins/$zplug"
+        fi
+    done
+    if [ ! -d "/usr/share/oh-my-zsh/custom/plugins/zsh-256color" ]; then
+        sudo git clone --depth 1 https://github.com/chrissicool/zsh-256color /usr/share/oh-my-zsh/custom/plugins/zsh-256color 2>/dev/null || true
+    fi
+fi
+
+# Ensure swww/swww-daemon compatibility wrappers exist if awww is installed instead of swww
+if command -v awww &>/dev/null && [ ! -x /usr/bin/swww ]; then
+    echo -e "${BLUE}[INFO] Creating swww compatibility wrappers for awww...${NC}"
+    mkdir -p "$HOME/.local/bin" "$HOME/.local/share/bin"
+    for dir in "$HOME/.local/bin" "$HOME/.local/share/bin"; do
+        cat << 'SWWWEOF' > "$dir/swww"
+#!/usr/bin/env bash
+exec /usr/bin/awww "$@"
+SWWWEOF
+        cat << 'SWWWDEOF' > "$dir/swww-daemon"
+#!/usr/bin/env bash
+args=()
+skip_next=false
+for arg in "$@"; do
+    if [ "$skip_next" = "true" ]; then
+        if [ "$arg" = "xrgb" ]; then
+            args+=("argb")
+        else
+            args+=("$arg")
+        fi
+        skip_next=false
+        continue
+    fi
+    if [ "$arg" = "--format" ] || [ "$arg" = "-f" ]; then
+        args+=("$arg")
+        skip_next=true
+    else
+        args+=("$arg")
+    fi
+done
+exec /usr/bin/awww-daemon "${args[@]}"
+SWWWDEOF
+        chmod +x "$dir/swww" "$dir/swww-daemon"
+    done
+fi
+
+# Patch HyDE scripts for CachyOS compatibility (polkit-kde-agent, awww, Hyprland 0.57+ rules)
+if [ -f "$HOME/.local/share/bin/polkitkdeauth.sh" ]; then
+    cat << 'PKEOF' > "$HOME/.local/share/bin/polkitkdeauth.sh"
+#!/usr/bin/env sh
+for agent in \
+    /usr/lib/polkit-kde-authentication-agent-1 \
+    /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 \
+    /usr/libexec/polkit-gnome-authentication-agent-1 \
+    /usr/bin/hyprpolkitagent; do
+    if [ -x "$agent" ]; then
+        pgrep -f "$(basename "$agent")" >/dev/null || "$agent" &
+        exit 0
+    fi
+done
+PKEOF
+    chmod +x "$HOME/.local/share/bin/polkitkdeauth.sh"
+fi
+
+if [ -f "$HOME/.local/share/bin/swwwallpaper.sh" ]; then
+    sed -i 's/swww-daemon --format xrgb/swww-daemon --format argb/g' "$HOME/.local/share/bin/swwwallpaper.sh"
+    sed -i 's/swww query && swww restore/sleep 0.5; swww query \&\& swww restore/g' "$HOME/.local/share/bin/swwwallpaper.sh"
+fi
+
+if [ -f "$HOME/.local/share/bin/themeswitch.sh" ]; then
+    if ! grep -q 'match:namespace waybar' "$HOME/.local/share/bin/themeswitch.sh"; then
+        sed -i '/sed .1d. "\${hydeThemeDir}\/hypr.theme"/a sed -i -E "s|^layerrule[[:space:]]*=[[:space:]]*blur,[[:space:]]*waybar|layerrule = blur 1, match:namespace waybar|g" "${confDir}/hypr/themes/theme.conf"' "$HOME/.local/share/bin/themeswitch.sh"
+    fi
+fi
+
+# Patch dontkillsteam.sh for Hyprland 0.57+ Lua dispatcher API
+cat << 'DKSEOF' > "$HOME/.local/share/bin/dontkillsteam.sh"
+#!/usr/bin/env bash
+if [[ $(/usr/bin/hyprctl activewindow -j | jq -r ".class") == "Steam" ]]; then
+    if command -v xdotool &>/dev/null; then
+        xdotool windowunmap $(xdotool getactivewindow)
+    else
+        /usr/bin/hyprctl eval 'hl.dispatch(hl.dsp.window.move({ workspace = "special", follow = false }))'
+    fi
+else
+    /usr/bin/hyprctl eval 'hl.dispatch(hl.dsp.window.close())'
+fi
+DKSEOF
+chmod +x "$HOME/.local/share/bin/dontkillsteam.sh"
+
+# Install hyprctl compatibility wrapper for Hyprland 0.57+ (translates legacy dispatch/keyword/--batch calls to hl.eval)
+mkdir -p "$HOME/.local/share/bin" "$HOME/.local/bin"
+cat << 'HCEOF' > "$HOME/.local/share/bin/hyprctl"
+#!/usr/bin/env python3
+import os, re, subprocess, sys
+
+REAL_HYPRCTL = "/usr/bin/hyprctl"
+
+def lua_str(s):
+    return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+def translate_dispatch(args):
+    if not args:
+        return None
+    cmd = args[0]
+    rest = " ".join(args[1:]).strip()
+    if cmd.startswith("hl."):
+        return None
+    if cmd == "killactive":
+        return "hl.dispatch(hl.dsp.window.close())"
+    if cmd == "closewindow":
+        if rest:
+            return f"hl.dispatch(hl.dsp.window.close({{ window = {lua_str(rest)} }}))"
+        return "hl.dispatch(hl.dsp.window.close())"
+    if cmd == "togglefloating":
+        return 'hl.dispatch(hl.dsp.window.float({ action = "toggle" }))'
+    if cmd == "pin":
+        return "hl.dispatch(hl.dsp.window.pin())"
+    if cmd == "fullscreen":
+        if rest in ("0", "1", "2"):
+            return f"hl.dispatch(hl.dsp.window.fullscreen({{ mode = {rest} }}))"
+        return "hl.dispatch(hl.dsp.window.fullscreen())"
+    if cmd == "workspace":
+        ws = rest
+        if ws in ("-1", "+1"):
+            ws = "e" + ws
+        return f"hl.dispatch(hl.dsp.focus({{ workspace = {lua_str(ws)} }}))"
+    if cmd == "movetoworkspace":
+        return f"hl.dispatch(hl.dsp.window.move({{ workspace = {lua_str(rest)} }}))"
+    if cmd == "movetoworkspacesilent":
+        return f"hl.dispatch(hl.dsp.window.move({{ workspace = {lua_str(rest)}, follow = false }}))"
+    if cmd == "focuswindow":
+        return f"hl.dispatch(hl.dsp.focus({{ window = {lua_str(rest)} }}))"
+    if cmd == "focusmonitor":
+        return f"hl.dispatch(hl.dsp.focus({{ monitor = {lua_str(rest)} }}))"
+    if cmd == "movewindow":
+        return f"hl.dispatch(hl.dsp.window.move({{ direction = {lua_str(rest)} }}))"
+    if cmd == "exec":
+        return f"hl.exec_cmd({lua_str(rest)})"
+    if cmd == "togglesplit":
+        return 'hl.dispatch(hl.dsp.layout("togglesplit"))'
+    return None
+
+def translate_keyword(args):
+    if len(args) < 2:
+        return None
+    key = args[0]
+    val_raw = " ".join(args[1:]).strip()
+    if key == "monitor":
+        parts = [p.strip() for p in val_raw.split(",")]
+        if parts:
+            out = parts[0]
+            mode = parts[1] if len(parts) > 1 else "preferred"
+            pos = parts[2] if len(parts) > 2 else "auto"
+            scale = parts[3] if len(parts) > 3 else "1"
+            fields = [f"output = {lua_str(out)}", f"mode = {lua_str(mode)}", f"position = {lua_str(pos)}", f"scale = {scale}"]
+            i = 4
+            while i < len(parts):
+                if parts[i] == "transform" and i + 1 < len(parts):
+                    fields.append(f"transform = {parts[i+1]}")
+                    i += 2
+                else:
+                    i += 1
+            return "hl.monitor({ " + ", ".join(fields) + " })"
+    # Map section:sub:key val -> hl.config({ section = { sub = { key = val } } })
+    if val_raw in ("1", "true", "yes", "on") and ":" in key and not key.endswith("border_size"):
+        if key.endswith(":enabled") or "natural_scroll" in key or "disable_autoreload" in key:
+            v = "true"
+        else:
+            v = val_raw
+    elif val_raw in ("0", "false", "no", "off") and ":" in key and not key.endswith(("gaps_in", "gaps_out", "border_size", "rounding")):
+        if key.endswith(":enabled") or "natural_scroll" in key or "disable_autoreload" in key:
+            v = "false"
+        else:
+            v = val_raw
+    else:
+        try:
+            float(val_raw)
+            v = val_raw
+        except ValueError:
+            v = lua_str(val_raw)
+    if key == "decoration:drop_shadow":
+        return f"hl.config({{ decoration = {{ shadow = {{ enabled = {'true' if val_raw in ('1','true','yes') else 'false'} }} }} }})"
+    parts = key.split(":")
+    expr = v
+    for p in reversed(parts):
+        expr = f"{{ {p} = {expr} }}"
+    return f"hl.config({expr})"
+
+def run_eval(flags, lua_code):
+    return subprocess.run([REAL_HYPRCTL] + flags + ["eval", lua_code]).returncode
+
+def main():
+    argv = sys.argv[1:]
+    flags = []
+    rest = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-j", "-r", "-q", "--quiet", "--batch"):
+            flags.append(a)
+            i += 1
+        elif a in ("-i", "--instance") and i + 1 < len(argv):
+            flags.extend([a, argv[i + 1]])
+            i += 2
+        else:
+            rest = argv[i:]
+            break
+
+    if "--batch" in flags and rest:
+        rc = 0
+        eval_flags = [f for f in flags if f != "--batch"]
+        for stmt in " ".join(rest).split(";"):
+            parts = stmt.strip().split()
+            if not parts:
+                continue
+            if parts[0] == "dispatch":
+                lua = translate_dispatch(parts[1:])
+            elif parts[0] == "keyword":
+                lua = translate_keyword(parts[1:])
+            else:
+                lua = None
+            if lua:
+                rc = run_eval(eval_flags, lua) or rc
+            else:
+                rc = subprocess.run([REAL_HYPRCTL] + eval_flags + parts).returncode or rc
+        sys.exit(rc)
+
+    if rest and rest[0] == "dispatch":
+        lua = translate_dispatch(rest[1:])
+        if lua:
+            sys.exit(run_eval(flags, lua))
+    elif rest and rest[0] == "keyword":
+        lua = translate_keyword(rest[1:])
+        if lua:
+            sys.exit(run_eval(flags, lua))
+
+    os.execv(REAL_HYPRCTL, [REAL_HYPRCTL] + argv)
+
+if __name__ == "__main__":
+    main()
+HCEOF
+chmod +x "$HOME/.local/share/bin/hyprctl"
+ln -sf "$HOME/.local/share/bin/hyprctl" "$HOME/.local/bin/hyprctl"
 
 echo -e "${GREEN}[OK] HyDE base configuration installed successfully!${NC}"
-
-# Ensure swww/swww-daemon compatibility symlinks exist if awww is installed instead
-if command -v awww &>/dev/null && ! command -v swww &>/dev/null; then
-    echo -e "${BLUE}[INFO] Creating swww compatibility symlinks for awww...${NC}"
-    mkdir -p "$HOME/.local/bin"
-    ln -sf /usr/bin/awww "$HOME/.local/bin/swww"
-    ln -sf /usr/bin/awww-daemon "$HOME/.local/bin/swww-daemon"
-    mkdir -p "$HOME/.local/share/bin"
-    ln -sf /usr/bin/awww "$HOME/.local/share/bin/swww"
-    ln -sf /usr/bin/awww-daemon "$HOME/.local/share/bin/swww-daemon"
-fi
 fi
 
 if [[ "$opt_deploy_dots" =~ ^[Yy]$ ]]; then
@@ -383,10 +674,9 @@ mkdir -p "$HOME/.config/waybar"
 mkdir -p "$HOME/.config/hyde"
 mkdir -p "$HOME/.config/cava"
 
-# Move default CachyOS Hyprland Lua config out of the way if it exists,
-# so Hyprland falls back to the legacy hyprland.conf/hyprdots format.
-if [ -f "$HOME/.config/hypr/hyprland.lua" ]; then
-    echo -e "${YELLOW}[INFO] Found default CachyOS hyprland.lua. Moving it to hyprland.lua.bak to allow hyprland.conf to load...${NC}"
+# Back up original CachyOS hyprland.lua once if it exists and is not our bridge
+if [ -f "$HOME/.config/hypr/hyprland.lua" ] && ! grep -q "CachyOS + HyDE Lua Bridge" "$HOME/.config/hypr/hyprland.lua"; then
+    echo -e "${YELLOW}[INFO] Backing up original CachyOS hyprland.lua to hyprland.lua.bak...${NC}"
     mv "$HOME/.config/hypr/hyprland.lua" "$HOME/.config/hypr/hyprland.lua.bak"
 fi
 
@@ -639,8 +929,9 @@ fi
 
 if [[ "$opt_deploy_dots" =~ ^[Yy]$ ]]; then
 # --- Configure Antigravity IDE Flags & Keyring ---
-echo -e "${CYAN}Writing ~/.config/antigravity-ide-flags.conf...${NC}"
+echo -e "${CYAN}Writing ~/.config/antigravity-flags.conf and ~/.config/antigravity-ide-flags.conf...${NC}"
 mkdir -p "$HOME/.config"
+echo "--password-store=gnome-libsecret" > "$HOME/.config/antigravity-flags.conf"
 echo "--password-store=gnome-libsecret" > "$HOME/.config/antigravity-ide-flags.conf"
 
 # --- Configure Cava & Write default config with Green-Blue Gradient theme ---
@@ -1965,6 +2256,18 @@ Type=Application
 Categories=Settings;HardwareSettings;
 NLDEEOF
 chmod +x "$HOME/.local/share/applications/nightlight-gui.desktop"
+
+cat << MLDEEOF > "$HOME/.local/share/applications/monitor-layout-gui.desktop"
+[Desktop Entry]
+Name=Monitor Layout & Alignment
+Comment=Arrange Left and Right monitors independently above or below Center screen
+Exec=python3 $HOME/.local/share/bin/monitor-layout-gui.py
+Icon=preferences-desktop-display
+Terminal=false
+Type=Application
+Categories=Settings;HardwareSettings;
+MLDEEOF
+chmod +x "$HOME/.local/share/applications/monitor-layout-gui.desktop"
 fi
 
 if [[ "$opt_deploy_dots" =~ ^[Yy]$ ]]; then
@@ -1979,43 +2282,20 @@ mkdir -p "$HOME/.config/Code/User"
 echo -e "${CYAN}Writing VS Code settings.json...${NC}"
 cat << 'EOF' > "$HOME/.config/Code/User/settings.json"
 {
-  "workbench.colorTheme": "Gruvbox Dark Medium",
-  "window.menuBarVisibility": "toggle",
+  "workbench.colorTheme": "Default Dark Modern",
+  "window.menuBarVisibility": "classic",
+  "workbench.statusBar.visible": true,
   "editor.fontSize": 12,
-  "editor.scrollbar.vertical": "hidden",
-  "editor.scrollbar.verticalScrollbarSize": 0,
+  "editor.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
   "security.workspace.trust.untrustedFiles": "newWindow",
   "security.workspace.trust.startupPrompt": "never",
   "security.workspace.trust.enabled": false,
-  "editor.minimap.side": "left",
-  "editor.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
   "extensions.autoUpdate": false,
-  "workbench.statusBar.visible": false,
   "terminal.external.linuxExec": "kitty",
   "terminal.explorerKind": "both",
   "terminal.sourceControlRepositoriesKind": "both",
-  "telemetry.telemetryLevel": "off",
-  "terminal.integrated.foreground": "#ebdbb2",
-  "terminal.integrated.background": "#272727",
-  "terminal.integrated.selectionBackground": "#655b53",
-  "terminal.integrated.cursorStyle": "block",
   "terminal.integrated.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
-  "terminal.integrated.ansiBlack": "#272727",
-  "terminal.integrated.ansiRed": "#cc231c",
-  "terminal.integrated.ansiGreen": "#989719",
-  "terminal.integrated.ansiYellow": "#d79920",
-  "terminal.integrated.ansiBlue": "#448488",
-  "terminal.integrated.ansiMagenta": "#b16185",
-  "terminal.integrated.ansiCyan": "#689d69",
-  "terminal.integrated.ansiWhite": "#a89983",
-  "terminal.integrated.ansiBrightBlack": "#928373",
-  "terminal.integrated.ansiBrightRed": "#fb4833",
-  "terminal.integrated.ansiBrightGreen": "#b8ba25",
-  "terminal.integrated.ansiBrightYellow": "#fabc2e",
-  "terminal.integrated.ansiBrightBlue": "#83a597",
-  "terminal.integrated.ansiBrightMagenta": "#d3859a",
-  "terminal.integrated.ansiBrightCyan": "#8ec07b",
-  "terminal.integrated.ansiBrightWhite": "#ebdbb2",
+  "telemetry.telemetryLevel": "off",
   "emmet.includeLanguages": {
     "javascript": "javascriptreact",
     "typescript": "typescriptreact"
@@ -2134,6 +2414,9 @@ if [ -d "$HOME/hyde/Configs" ]; then
     # Copy all configurations and scripts (no-clobber to preserve custom configs)
     cp -rn "$HOME/hyde/Configs/.config/"* "$HOME/.config/"
     cp -rn "$HOME/hyde/Configs/.local/share/bin/"* "$HOME/.local/share/bin/"
+    if [ -f "$HOME/.local/share/bin/wallbashcode.sh" ] && ! grep -q "preserve explicit Default Dark Modern" "$HOME/.local/share/bin/wallbashcode.sh"; then
+        sed -i 's/^#\/\/ apply theme.*/#\/\/ apply theme — preserve explicit Default Dark Modern \/ user theme choices\nexit 0/' "$HOME/.local/share/bin/wallbashcode.sh" 2>/dev/null || true
+    fi
     
     # Copy dotfiles (no-clobber)
     cp -rn "$HOME/hyde/Configs/.gtkrc-2.0" "$HOME/"
@@ -2158,8 +2441,13 @@ if [ -d "$HOME/hyde/Configs" ]; then
 layerrule = no_anim 1, match:namespace hyprpicker
 layerrule = no_anim 1, match:namespace selection
 
-source = $HOME/.config/hypr/animations/animations-default.conf
+source = $HOME/.config/hypr/animations/animations-optimized.conf
 EOF
+    fi
+
+    # Fix deprecated layerrule syntax in HyDE's default theme.conf
+    if [ -f "$HOME/.config/hypr/themes/theme.conf" ]; then
+        sed -i -E 's|^layerrule[[:space:]]*=[[:space:]]*blur,[[:space:]]*waybar|layerrule = blur 1, match:namespace waybar|g' "$HOME/.config/hypr/themes/theme.conf"
     fi
 fi
 
@@ -2380,7 +2668,7 @@ decoration {
 windowrule = opacity 0.80 0.80, match:class ^(antigravity)$
 
 misc {
-    vrr = 1
+    vrr = 0
 }
 
 render {
@@ -2388,14 +2676,22 @@ render {
 }
 
 animations {
-    animation = workspaces, 1, 3, default, slide
+    bezier = silky, 0.05, 0.9, 0.1, 1.0
+    bezier = fadeEase, 0.22, 1, 0.36, 1
+    animation = workspaces, 1, 2.8, silky, slide
+    animation = windowsOut, 1, 1.8, fadeEase, popin 88%
+    animation = fadeOut, 1, 1.6, fadeEase
+    animation = layersIn, 1, 1.6, fadeEase, fade
+    animation = layersOut, 1, 1.1, fadeEase, fade
+    animation = fadeLayersIn, 1, 1.6, fadeEase
+    animation = fadeLayersOut, 1, 1.1, fadeEase
 }
 
 # Wipe clipboard history on startup to prevent database bloat
 exec-once = cliphist wipe
 
-# Zen Browser - Zero UI / Frameless
-windowrule = opacity 0.70 0.70, match:class ^(zen)$
+# Zen Browser - Zero UI / Frameless with readable glass transparency
+windowrule = opacity 0.80 0.80, match:class ^(zen)$
 windowrule = border_size 0, match:class ^(zen)$
 EOF
 
@@ -2595,10 +2891,10 @@ cat << 'EOF' > "$HOME/.config/hypr/windowrules.conf"
 windowrule = opacity 0.90 0.90, match:class ^(firefox)$
 windowrule = opacity 0.90 0.90, match:class ^(Google-chrome)$
 windowrule = opacity 0.90 0.90, match:class ^(Brave-browser)$
-windowrule = opacity 0.80 0.80, match:class ^(code-oss)$
-windowrule = opacity 0.80 0.80, match:class ^([Cc]ode)$
-windowrule = opacity 0.80 0.80, match:class ^(code-url-handler)$
-windowrule = opacity 0.80 0.80, match:class ^(code-insiders-url-handler)$
+windowrule = opacity 0.78 0.78, match:class ^(code-oss)$
+windowrule = opacity 0.78 0.78, match:class ^([Cc]ode)$
+windowrule = opacity 0.78 0.78, match:class ^(code-url-handler)$
+windowrule = opacity 0.78 0.78, match:class ^(code-insiders-url-handler)$
 windowrule = opacity 0.80 0.80, match:class ^(kitty)$
 windowrule = opacity 0.80 0.80, match:class ^(org.kde.dolphin)$
 windowrule = opacity 0.80 0.80, match:class ^(org.kde.ark)$
@@ -2642,6 +2938,10 @@ windowrule = opacity 0.95 0.95, match:class ^(com.hyde.nightlight)$ # Night Ligh
 windowrule = float 1,          match:class ^(com.hyde.nightlight)$ # Night Light GUI — float
 windowrule = center 1,         match:class ^(com.hyde.nightlight)$ # Night Light GUI — center
 windowrule = size 450 600,     match:class ^(com.hyde.nightlight)$ # Night Light GUI — size
+windowrule = float 1,          match:class ^(swappy)$
+windowrule = center 1,         match:class ^(swappy)$
+windowrule = pin 1,            match:class ^(swappy)$
+windowrule = opacity 1.0 1.0,  match:class ^(swappy)$
 windowrule = opacity 0.80 0.80, match:class ^(io.github.flattool.Warehouse)$ # Warehouse-Gtk
 
 windowrule = float 1, match:class ^(org.kde.dolphin)$, match:title ^(Progress Dialog — Dolphin)$
@@ -2741,7 +3041,7 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
             done
 
             SELECTED_PRIMARY=""
-            if command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
+            if [ "$NON_INTERACTIVE" != "true" ] && command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
                 SELECTED_PRIMARY=$(zenity --list \
                     --title="Primary Screen Selection" \
                     --text="Multiple monitors detected.\nWhich display is your PRIMARY screen?" \
@@ -2762,7 +3062,7 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
 
             # Ask position relative to secondary monitor (RIGHT or LEFT)
             PRIMARY_POSITION="RIGHT"
-            if command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
+            if [ "$NON_INTERACTIVE" != "true" ] && [ "$NUM_MONITORS" -eq 2 ] && command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
                 POS_CHOICE=$(zenity --list \
                     --title="Primary Screen Placement" \
                     --text="Where is your PRIMARY screen ($MAIN_NAME) positioned relative to your secondary screen ($SIDE_NAME)?" \
@@ -2777,7 +3077,9 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
 
             # Ask SDDM Screen Target
             SELECTED_SDDM=""
-            if command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
+            if [ "$NON_INTERACTIVE" = "true" ]; then
+                SELECTED_SDDM="$MAIN_NAME"
+            elif command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
                 SELECTED_SDDM=$(zenity --list \
                     --title="SDDM Login Screen Display" \
                     --text="Which monitor should the SDDM Login Screen appear on?" \
@@ -2811,7 +3113,9 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
 
             # Ask Initial Boot Cursor Screen Target
             SELECTED_CURSOR=""
-            if command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
+            if [ "$NON_INTERACTIVE" = "true" ]; then
+                SELECTED_CURSOR="$MAIN_NAME"
+            elif command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
                 SELECTED_CURSOR=$(zenity --list \
                     --title="Initial Boot Cursor Screen" \
                     --text="Which display should the mouse cursor default to on initial boot?" \
@@ -2839,43 +3143,58 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
                 echo -e "${GREEN}[OK] Boot cursor default screen set to $SELECTED_CURSOR${NC}"
             fi
 
-            MAIN_HZ=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$MAIN_NAME\") | .refreshRate" | cut -d'.' -f1)
-            MAIN_WIDTH=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$MAIN_NAME\") | .width")
-            MAIN_HEIGHT=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$MAIN_NAME\") | .height")
-            MAIN_TRANSFORM=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$MAIN_NAME\") | .transform // 0")
-
-            SIDE_HZ=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$SIDE_NAME\") | .refreshRate" | cut -d'.' -f1)
-            SIDE_WIDTH=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$SIDE_NAME\") | .width")
-            SIDE_HEIGHT=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$SIDE_NAME\") | .height")
-            SIDE_TRANSFORM=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$SIDE_NAME\") | .transform // 0")
-
-            if [ "$SIDE_TRANSFORM" -eq 1 ] || [ "$SIDE_TRANSFORM" -eq 3 ]; then
-                ROTATED_SIDE_WIDTH=${SIDE_HEIGHT}
-                ROTATED_SIDE_HEIGHT=${SIDE_WIDTH}
+            if [ "$NUM_MONITORS" -gt 2 ]; then
+                MONITOR_CONFIGS=""
+                for idx in $(seq 0 $((NUM_MONITORS - 1))); do
+                    m_name=$(echo "$SORTED_MONITORS" | jq -r ".[$idx].name")
+                    m_w=$(echo "$SORTED_MONITORS" | jq -r ".[$idx].width")
+                    m_h=$(echo "$SORTED_MONITORS" | jq -r ".[$idx].height")
+                    m_hz=$(echo "$SORTED_MONITORS" | jq -r ".[$idx].maxHz")
+                    m_x=$(echo "$SORTED_MONITORS" | jq -r ".[$idx].x")
+                    m_y=$(echo "$SORTED_MONITORS" | jq -r ".[$idx].y")
+                    m_scale=$(echo "$SORTED_MONITORS" | jq -r ".[$idx].scale // 1")
+                    m_tr=$(echo "$SORTED_MONITORS" | jq -r ".[$idx].transform // 0")
+                    MONITOR_CONFIGS="${MONITOR_CONFIGS}monitor = ${m_name},${m_w}x${m_h}@${m_hz},${m_x}x${m_y},${m_scale},transform,${m_tr}\n"
+                done
             else
-                ROTATED_SIDE_WIDTH=${SIDE_WIDTH}
-                ROTATED_SIDE_HEIGHT=${SIDE_HEIGHT}
-            fi
-            
-            if [ "$MAIN_TRANSFORM" -eq 1 ] || [ "$MAIN_TRANSFORM" -eq 3 ]; then
-                ROTATED_MAIN_WIDTH=${MAIN_HEIGHT}
-                ROTATED_MAIN_HEIGHT=${MAIN_WIDTH}
-            else
-                ROTATED_MAIN_WIDTH=${MAIN_WIDTH}
-                ROTATED_MAIN_HEIGHT=${MAIN_HEIGHT}
-            fi
-            
-            OFFSET_Y=$(( (ROTATED_SIDE_HEIGHT - ROTATED_MAIN_HEIGHT) / 2 ))
-            [ $OFFSET_Y -lt 0 ] && OFFSET_Y=0
+                MAIN_HZ=$(echo "$SORTED_MONITORS" | jq -r ".[] | select(.name == \"$MAIN_NAME\") | .maxHz")
+                MAIN_WIDTH=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$MAIN_NAME\") | .width")
+                MAIN_HEIGHT=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$MAIN_NAME\") | .height")
+                MAIN_TRANSFORM=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$MAIN_NAME\") | .transform // 0")
 
-            if [ "$PRIMARY_POSITION" = "RIGHT" ]; then
-                OFFSET_X=${ROTATED_SIDE_WIDTH}
-                MONITOR_CONFIGS="monitor = ${MAIN_NAME},${MAIN_WIDTH}x${MAIN_HEIGHT}@${MAIN_HZ},${OFFSET_X}x${OFFSET_Y},1,transform,${MAIN_TRANSFORM}\n"
-                MONITOR_CONFIGS="${MONITOR_CONFIGS}monitor = ${SIDE_NAME},${SIDE_WIDTH}x${SIDE_HEIGHT}@${SIDE_HZ},0x0,1,transform,${SIDE_TRANSFORM}"
-            else
-                OFFSET_X=${ROTATED_MAIN_WIDTH}
-                MONITOR_CONFIGS="monitor = ${MAIN_NAME},${MAIN_WIDTH}x${MAIN_HEIGHT}@${MAIN_HZ},0x${OFFSET_Y},1,transform,${MAIN_TRANSFORM}\n"
-                MONITOR_CONFIGS="${MONITOR_CONFIGS}monitor = ${SIDE_NAME},${SIDE_WIDTH}x${SIDE_HEIGHT}@${SIDE_HZ},${OFFSET_X}x0,1,transform,${SIDE_TRANSFORM}"
+                SIDE_HZ=$(echo "$SORTED_MONITORS" | jq -r ".[] | select(.name == \"$SIDE_NAME\") | .maxHz")
+                SIDE_WIDTH=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$SIDE_NAME\") | .width")
+                SIDE_HEIGHT=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$SIDE_NAME\") | .height")
+                SIDE_TRANSFORM=$(echo "$MONITORS_JSON" | jq -r ".[] | select(.name == \"$SIDE_NAME\") | .transform // 0")
+
+                if [ "$SIDE_TRANSFORM" -eq 1 ] || [ "$SIDE_TRANSFORM" -eq 3 ]; then
+                    ROTATED_SIDE_WIDTH=${SIDE_HEIGHT}
+                    ROTATED_SIDE_HEIGHT=${SIDE_WIDTH}
+                else
+                    ROTATED_SIDE_WIDTH=${SIDE_WIDTH}
+                    ROTATED_SIDE_HEIGHT=${SIDE_HEIGHT}
+                fi
+                
+                if [ "$MAIN_TRANSFORM" -eq 1 ] || [ "$MAIN_TRANSFORM" -eq 3 ]; then
+                    ROTATED_MAIN_WIDTH=${MAIN_HEIGHT}
+                    ROTATED_MAIN_HEIGHT=${MAIN_WIDTH}
+                else
+                    ROTATED_MAIN_WIDTH=${MAIN_WIDTH}
+                    ROTATED_MAIN_HEIGHT=${MAIN_HEIGHT}
+                fi
+                
+                OFFSET_Y=$(( (ROTATED_SIDE_HEIGHT - ROTATED_MAIN_HEIGHT) / 2 ))
+                [ $OFFSET_Y -lt 0 ] && OFFSET_Y=0
+
+                if [ "$PRIMARY_POSITION" = "RIGHT" ]; then
+                    OFFSET_X=${ROTATED_SIDE_WIDTH}
+                    MONITOR_CONFIGS="monitor = ${MAIN_NAME},${MAIN_WIDTH}x${MAIN_HEIGHT}@${MAIN_HZ},${OFFSET_X}x${OFFSET_Y},1,transform,${MAIN_TRANSFORM}\n"
+                    MONITOR_CONFIGS="${MONITOR_CONFIGS}monitor = ${SIDE_NAME},${SIDE_WIDTH}x${SIDE_HEIGHT}@${SIDE_HZ},0x0,1,transform,${SIDE_TRANSFORM}"
+                else
+                    OFFSET_X=${ROTATED_MAIN_WIDTH}
+                    MONITOR_CONFIGS="monitor = ${MAIN_NAME},${MAIN_WIDTH}x${MAIN_HEIGHT}@${MAIN_HZ},0x${OFFSET_Y},1,transform,${MAIN_TRANSFORM}\n"
+                    MONITOR_CONFIGS="${MONITOR_CONFIGS}monitor = ${SIDE_NAME},${SIDE_WIDTH}x${SIDE_HEIGHT}@${SIDE_HZ},${OFFSET_X}x0,1,transform,${SIDE_TRANSFORM}"
+                fi
             fi
             
             # Workspace rules for dual-monitor
@@ -2991,7 +3310,7 @@ if [ -z "$MONITOR_CONFIGS" ]; then
 fi
 
 # Override offsets and transforms if they already exist in the user's config (so we don't reset them)
-if [ -n "$SIDE_NAME" ] && [ -f "$HOME/.config/hypr/monitors.conf" ]; then
+if [ "${NUM_MONITORS:-0}" -le 2 ] && [ -n "$SIDE_NAME" ] && [ -f "$HOME/.config/hypr/monitors.conf" ]; then
     # Match the side monitor config line to extract transform value if it exists
     EXISTING_SIDE_LINE=$(grep -E "^\s*monitor\s*=\s*${SIDE_NAME}\s*," "$HOME/.config/hypr/monitors.conf" | head -n 1)
     if [ -n "$EXISTING_SIDE_LINE" ]; then
@@ -3057,8 +3376,8 @@ if [ -n "$SIDE_NAME" ]; then
         chmod +x "$HOME/.local/share/bin/monitor-alignment.sh" 2>/dev/null || true
     fi
 
-    # Only run calibration if display environment is active (GUI mode)
-    if [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; then
+    # Only run calibration if display environment is active (GUI mode) and interactive
+    if [ "$NON_INTERACTIVE" != "true" ] && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; }; then
         echo -e "${BLUE}${BOLD}Dual monitors detected. Prompting for mouse alignment calibration...${NC}"
         
         # Prompt the user if they want to calibrate
@@ -3072,8 +3391,8 @@ if [ -n "$SIDE_NAME" ]; then
             ALIGN_SCRIPT=""
             if [ -f "$SCRIPT_DIR/monitor-alignment.sh" ]; then
                 ALIGN_SCRIPT="$SCRIPT_DIR/monitor-alignment.sh"
-            elif [ -f "$HOME/cachyos-restore/monitor-alignment.sh" ]; then
-                ALIGN_SCRIPT="$HOME/cachyos-restore/monitor-alignment.sh"
+            elif [ -f "$HOME/cachy-os-config-related/monitor-alignment.sh" ]; then
+                ALIGN_SCRIPT="$HOME/cachy-os-config-related/monitor-alignment.sh"
             elif [ -f "$HOME/.local/share/bin/monitor-alignment.sh" ]; then
                 ALIGN_SCRIPT="$HOME/.local/share/bin/monitor-alignment.sh"
             fi
@@ -3104,7 +3423,7 @@ if grep -iq "touchpad" /proc/bus/input/devices 2>/dev/null; then
     HAS_TOUCHPAD=true
 fi
 
-if [ "$IS_LAPTOP" = "true" ] || [ "$HAS_TOUCHPAD" = "true" ]; then
+if [ "$NON_INTERACTIVE" != "true" ] && { [ "$IS_LAPTOP" = "true" ] || [ "$HAS_TOUCHPAD" = "true" ]; }; then
     echo -e "\n${YELLOW}[PROMPT] Laptop/Touchpad detected on this device.${NC}"
     read -p "Touch pad like windows? (y/n): " tp_windows_choice
     if [[ "$tp_windows_choice" =~ ^[Yy]$ ]]; then
@@ -3147,11 +3466,10 @@ if [ "$GPU_VENDOR" = "nvidia" ]; then
 env = LIBVA_DRIVER_NAME,nvidia
 env = GBM_BACKEND,nvidia-drm
 env = __GLX_VENDOR_LIBRARY_NAME,nvidia
-env = __GL_VRR_ALLOWED,1
 env = NVD_BACKEND,direct
 
 cursor {
-    no_hardware_cursors = true
+    no_hardware_cursors = false
 }
 EOF
 else
@@ -3159,6 +3477,560 @@ else
 # Sourced for AMD/Intel GPU - No Nvidia environment variables needed.
 EOF
 fi
+
+# --- WRITE ~/.config/hypr/hyprland.lua (Hyprland 0.57+ CachyOS + HyDE Lua Bridge) ---
+echo -e "${CYAN}Writing ~/.config/hypr/hyprland.lua (Hyprland 0.57+ Lua configuration)...${NC}"
+cat << 'LUAEOF' > "$HOME/.config/hypr/hyprland.lua"
+-- CachyOS + HyDE Lua Bridge for Hyprland 0.57+
+-- Mirrors Omar's HyDE dotfiles and dynamically reads monitors.conf, nvidia.conf,
+-- themes/theme.conf, themes/colors.conf, animations.conf, ~/.cache/wal/colors-hyprland.conf,
+-- and userprefs.conf so all GUI tools, theme switchers, and pywal hooks work live.
+
+local HOME = os.getenv("HOME") or "/home/omar"
+local scrPath = HOME .. "/.local/share/bin"
+local hyprDir = HOME .. "/.config/hypr"
+
+local function trim(s)
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function expandPath(p)
+    p = trim(p)
+    p = p:gsub("^~", HOME)
+    p = p:gsub("%$HOME", HOME)
+    p = p:gsub("%$scrPath", scrPath)
+    return p
+end
+
+local function splitCSV(s)
+    local out = {}
+    for part in (s .. ","):gmatch("([^,]*),") do
+        table.insert(out, trim(part))
+    end
+    return out
+end
+
+local function parseBoolOrNum(v)
+    v = trim(v)
+    if v == "true" or v == "yes" or v == "on" then return true end
+    if v == "false" or v == "no" or v == "off" then return false end
+    local n = tonumber(v)
+    if n then return n end
+    return v
+end
+
+-- 1. Environment variables
+hl.env("PATH", scrPath .. ":" .. HOME .. "/.local/bin:" .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin"))
+hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
+hl.env("XDG_SESSION_TYPE", "wayland")
+hl.env("XDG_SESSION_DESKTOP", "Hyprland")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
+hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
+hl.env("MOZ_ENABLE_WAYLAND", "1")
+hl.env("GDK_SCALE", "1")
+
+-- 2. Base Hyprland configuration
+hl.config({
+    input = {
+        kb_layout = "us,ara",
+        kb_variant = ",thal_bksl",
+        kb_options = "grp:alt_shift_toggle",
+        follow_mouse = 1,
+        touchpad = {
+            natural_scroll = false,
+        },
+        sensitivity = -0.5,
+        accel_profile = "flat",
+        force_no_accel = 0,
+        numlock_by_default = true,
+    },
+    dwindle = {
+        preserve_split = true,
+    },
+    master = {
+        new_status = "master",
+    },
+    misc = {
+        vrr = 0,
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper = 0,
+    },
+    xwayland = {
+        force_zero_scaling = true,
+    },
+    render = {
+        direct_scanout = 0,
+        cm_auto_hdr = 0,
+        send_content_type = false,
+        new_render_scheduling = false,
+        async_commit = true,
+    },
+    debug = {
+        vfr = false,
+    },
+    cursor = {
+        no_hardware_cursors = false,
+        inactive_timeout = 0,
+    },
+    general = {
+        gaps_in = 3,
+        gaps_out = 8,
+        border_size = 0,
+        layout = "dwindle",
+        resize_on_border = true,
+    },
+    decoration = {
+        rounding = 8,
+        dim_special = 0.3,
+        shadow = {
+            enabled = false,
+            range = 18,
+            render_power = 4,
+            offset = { 0, 0 },
+        },
+        blur = {
+            enabled = true,
+            size = 4,
+            passes = 2,
+            new_optimizations = true,
+            ignore_opacity = true,
+            xray = false,
+            special = true,
+            brightness = 1.18,
+            contrast = 0.92,
+            vibrancy = 0.08,
+        },
+    },
+})
+
+hl.device({
+    name = "epic mouse V1",
+    sensitivity = -0.5,
+})
+
+hl.gesture({
+    fingers = 3,
+    direction = "horizontal",
+    action = "workspace",
+})
+
+-- 3. Startup & reload hooks
+local extraExecOnce = {}
+
+local function applyConfFile(path, depth)
+    depth = depth or 0
+    if depth > 4 then return end
+    local f = io.open(expandPath(path), "r")
+    if not f then return end
+
+    local vars = {}
+    local stack = {}
+    local cfgPatch = {}
+
+    local function ensurePath(tbl, keys)
+        local cur = tbl
+        for i = 1, #keys do
+            cur[keys[i]] = cur[keys[i]] or {}
+            cur = cur[keys[i]]
+        end
+        return cur
+    end
+
+    for rawLine in f:lines() do
+        local line = rawLine:gsub("#.*$", "")
+        line = trim(line)
+        if line ~= "" then
+            local vname, vval = line:match("^%$([%w_%-]+)%s*=%s*(.+)$")
+            if vname then
+                vars[vname] = trim(vval)
+            elseif line:match("^[%w_:]+%s*{$") then
+                local sec = trim(line:gsub("{$", ""))
+                table.insert(stack, sec)
+            elseif line == "}" then
+                table.remove(stack)
+            else
+                local k, v = line:match("^([^=]+)=(.+)$")
+                if k and v then
+                    k = trim(k)
+                    v = trim(v)
+                    for vn, vv in pairs(vars) do
+                        v = v:gsub("%$" .. vn:gsub("%-", "%%-"), vv)
+                    end
+                    if #stack == 0 then
+                        if k == "source" then
+                            applyConfFile(v, depth + 1)
+                        elseif k == "env" then
+                            local parts = splitCSV(v)
+                            if #parts >= 2 then
+                                hl.env(parts[1], table.concat(parts, ",", 2))
+                            end
+                        elseif k == "exec-once" then
+                            table.insert(extraExecOnce, expandPath(v))
+                        elseif k == "exec" then
+                            hl.exec_cmd(expandPath(v))
+                        elseif k == "monitor" then
+                            local p = splitCSV(v)
+                            if p[1] and p[1] ~= "" then
+                                local mon = { output = p[1], mode = p[2] or "preferred", position = p[3] or "auto", scale = tonumber(p[4]) or p[4] or 1 }
+                                local i = 5
+                                while i <= #p do
+                                    if p[i] == "transform" and p[i + 1] then
+                                        mon.transform = tonumber(p[i + 1]) or p[i + 1]
+                                        i = i + 2
+                                    elseif p[i] == "vrr" and p[i + 1] then
+                                        mon.vrr = tonumber(p[i + 1]) or p[i + 1]
+                                        i = i + 2
+                                    else
+                                        i = i + 1
+                                    end
+                                end
+                                pcall(hl.monitor, mon)
+                            end
+                        elseif k == "workspace" then
+                            local p = splitCSV(v)
+                            if p[1] and p[1] ~= "" then
+                                local ws = { workspace = p[1] }
+                                for i = 2, #p do
+                                    local wk, wv = p[i]:match("^([^:]+):(.+)$")
+                                    if wk == "monitor" then ws.monitor = trim(wv)
+                                    elseif wk == "default" then ws.default = (trim(wv) == "true")
+                                    elseif wk == "persistent" then ws.persistent = (trim(wv) == "true")
+                                    end
+                                end
+                                pcall(hl.workspace_rule, ws)
+                            end
+                        elseif k == "layerrule" then
+                            local p = splitCSV(v)
+                            local ns = nil
+                            local rule = {}
+                            for _, part in ipairs(p) do
+                                local mns = part:match("^match:namespace%s+(.+)$")
+                                if mns then
+                                    ns = trim(mns)
+                                elseif part:match("^blur") then
+                                    rule.blur = true
+                                elseif part:match("^ignore_alpha") or part:match("^ignorealpha") then
+                                    local a = part:match("([%d%.]+)")
+                                    rule.ignore_alpha = tonumber(a) or 0.05
+                                elseif part:match("^no_anim") or part:match("^noanim") then
+                                    rule.no_anim = true
+                                end
+                            end
+                            if ns then
+                                rule.match = { namespace = ns }
+                                pcall(hl.layer_rule, rule)
+                            end
+                        end
+                    else
+                        local top = stack[1]
+                        if top == "animations" then
+                            if k == "bezier" then
+                                local p = splitCSV(v)
+                                if #p >= 5 then
+                                    pcall(hl.curve, p[1], {
+                                        type = "bezier",
+                                        points = {
+                                            { tonumber(p[2]) or 0, tonumber(p[3]) or 0 },
+                                            { tonumber(p[4]) or 1, tonumber(p[5]) or 1 },
+                                        },
+                                    })
+                                end
+                            elseif k == "animation" then
+                                local p = splitCSV(v)
+                                if #p >= 4 then
+                                    local anim = {
+                                        leaf = p[1],
+                                        enabled = (p[2] == "1" or p[2] == "true" or p[2] == "yes"),
+                                        speed = tonumber(p[3]) or 3,
+                                        bezier = p[4],
+                                    }
+                                    if p[5] and p[5] ~= "" and p[5] ~= "once" then
+                                        anim.style = p[5]
+                                    end
+                                    pcall(hl.animation, anim)
+                                end
+                            elseif k == "enabled" then
+                                ensurePath(cfgPatch, { "animations" }).enabled = parseBoolOrNum(v)
+                            end
+                        elseif k:match("^col%.") then
+                            local sub = k:gsub("^col%.", "")
+                            local cols = {}
+                            for c in v:gmatch("rgba%([^%)]+%)") do table.insert(cols, c) end
+                            for c in v:gmatch("rgb%([^%)]+%)") do table.insert(cols, c) end
+                            local ang = tonumber(v:match("(%d+)deg"))
+                            if #cols > 1 then
+                                local t = { colors = cols }
+                                if ang then t.angle = ang end
+                                ensurePath(cfgPatch, { top, "col" })[sub] = t
+                            elseif #cols == 1 then
+                                ensurePath(cfgPatch, { top, "col" })[sub] = cols[1]
+                            end
+                        elseif #stack == 2 and stack[2] == "shadow" and k == "color" then
+                            ensurePath(cfgPatch, { top, "shadow" }).color = v
+                        elseif #stack == 2 and stack[2] == "shadow" and k == "color_inactive" then
+                            ensurePath(cfgPatch, { top, "shadow" }).color_inactive = v
+                        else
+                            local subkey, subval = k:match("^([^:]+):(.+)$")
+                            if subkey then
+                                local t = ensurePath(cfgPatch, stack)
+                                t[subkey] = t[subkey] or {}
+                                t[subkey][subval] = parseBoolOrNum(v)
+                            else
+                                ensurePath(cfgPatch, stack)[k] = parseBoolOrNum(v)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    f:close()
+    if next(cfgPatch) ~= nil then
+        pcall(hl.config, cfgPatch)
+    end
+end
+
+-- Load dynamic configs in HyDE order
+applyConfFile(hyprDir .. "/animations.conf")
+applyConfFile(hyprDir .. "/themes/common.conf")
+applyConfFile(hyprDir .. "/themes/theme.conf")
+applyConfFile(hyprDir .. "/themes/colors.conf")
+applyConfFile(hyprDir .. "/monitors.conf")
+applyConfFile(hyprDir .. "/userprefs.conf")
+applyConfFile(hyprDir .. "/nvidia.conf")
+
+-- Apply cursor theme sync
+hl.exec_cmd(hyprDir .. "/sync_cursor.sh Bibata-Modern-Ice 20")
+
+-- Startup daemons
+hl.on("hyprland.start", function()
+    hl.exec_cmd(scrPath .. "/resetxdgportal.sh")
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
+    hl.exec_cmd("dbus-update-activation-environment --systemd --all")
+    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
+    hl.exec_cmd(scrPath .. "/polkitkdeauth.sh")
+    hl.exec_cmd("sleep 2 && env reload_flag=1 " .. scrPath .. "/wbarconfgen.sh")
+    hl.exec_cmd("blueman-applet")
+    hl.exec_cmd("udiskie --no-automount --smart-tray")
+    hl.exec_cmd("nm-applet --indicator")
+    hl.exec_cmd("dunst")
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+    hl.exec_cmd(scrPath .. "/swwwallpaper.sh")
+    hl.exec_cmd(scrPath .. "/batterynotify.sh")
+    hl.exec_cmd(scrPath .. "/nightlight-start.sh")
+    hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
+    hl.exec_cmd("cliphist wipe")
+    for _, cmd in ipairs(extraExecOnce) do
+        if not cmd:match("gnome%-keyring%-daemon") and not cmd:match("cliphist wipe") then
+            hl.exec_cmd(cmd)
+        end
+    end
+end)
+
+-- 4. Window & Layer Rules
+local opacityCode = { "code-oss", "[Cc]ode", "code-url-handler", "code-insiders-url-handler" }
+for _, c in ipairs(opacityCode) do
+    hl.window_rule({ match = { class = "^(" .. c .. ")$" }, opacity = "0.82 0.82" })
+end
+
+local opacity80 = {
+    "kitty", "org.kde.dolphin", "org.kde.ark", "nwg-look", "qt5ct", "qt6ct",
+    "kvantummanager", "com.github.tchx84.Flatseal", "hu.kramo.Cartridges",
+    "com.obsproject.Studio", "gnome-boxes", "vesktop", "discord", "WebCord",
+    "ArmCord", "app.drey.Warp", "net.davidotek.pupgui2", "yad", "Signal",
+    "io.github.alainm23.planify", "io.gitlab.theevilskeleton.Upscaler",
+    "com.github.unrud.VideoDownloader", "io.gitlab.adhami3310.Impression",
+    "io.missioncenter.MissionCenter", "io.github.flattool.Warehouse", "antigravity"
+}
+for _, c in ipairs(opacity80) do
+    hl.window_rule({ match = { class = "^(" .. c .. ")$" }, opacity = "0.80 0.80" })
+end
+
+local opacity90 = { "firefox", "Google-chrome", "Brave-browser", "com.github.rafostar.Clapper" }
+for _, c in ipairs(opacity90) do
+    hl.window_rule({ match = { class = "^(" .. c .. ")$" }, opacity = "0.90 0.90" })
+end
+
+local opacity8070 = {
+    "org.pulseaudio.pavucontrol", "blueman-manager", "nm-applet", "nm-connection-editor",
+    "org.kde.polkit-kde-authentication-agent-1", "polkit-gnome-authentication-agent-1",
+    "org.freedesktop.impl.portal.desktop.gtk", "org.freedesktop.impl.portal.desktop.hyprland"
+}
+for _, c in ipairs(opacity8070) do
+    hl.window_rule({ match = { class = "^(" .. c .. ")$" }, opacity = "0.80 0.70" })
+end
+
+local opacity70 = { "[Ss]team", "steamwebhelper", "[Ss]potify" }
+for _, c in ipairs(opacity70) do
+    hl.window_rule({ match = { class = "^(" .. c .. ")$" }, opacity = "0.70 0.70" })
+end
+hl.window_rule({ match = { initial_title = "^(Spotify Free)$" }, opacity = "0.70 0.70" })
+hl.window_rule({ match = { initial_title = "^(Spotify Premium)$" }, opacity = "0.70 0.70" })
+hl.window_rule({ match = { class = "^(zen)$" }, opacity = "0.80 0.80", border_size = 0 })
+hl.window_rule({ match = { class = "^(swappy)$" }, float = true, center = true, pin = true, opacity = "1.0 1.0" })
+hl.window_rule({ match = { class = "^(com\\.hyde\\.nightlight)$" }, opacity = "0.95 0.95", float = true, center = true, size = { 450, 600 } })
+
+local floatClasses = {
+    "vlc", "kvantummanager", "qt5ct", "qt6ct", "nwg-look", "org.kde.ark",
+    "org.pulseaudio.pavucontrol", "blueman-manager", "nm-applet", "nm-connection-editor",
+    "org.kde.polkit-kde-authentication-agent-1", "Signal", "com.github.rafostar.Clapper",
+    "app.drey.Warp", "net.davidotek.pupgui2", "yad", "eog", "io.github.alainm23.planify",
+    "io.gitlab.theevilskeleton.Upscaler", "com.github.unrud.VideoDownloader",
+    "io.gitlab.adhami3310.Impression", "io.missioncenter.MissionCenter", "xdg-desktop-portal-gtk"
+}
+for _, c in ipairs(floatClasses) do
+    hl.window_rule({ match = { class = "^(" .. c .. ")$" }, float = true })
+end
+
+hl.window_rule({ match = { class = "^(org\\.kde\\.dolphin)$", title = "^(Progress Dialog — Dolphin)$" }, float = true })
+hl.window_rule({ match = { class = "^(org\\.kde\\.dolphin)$", title = "^(Copying — Dolphin)$" }, float = true })
+hl.window_rule({ match = { title = "^(About Mozilla Firefox)$" }, float = true })
+hl.window_rule({ match = { class = "^(firefox)$", title = "^(Picture-in-Picture)$" }, float = true })
+hl.window_rule({ match = { class = "^(firefox)$", title = "^(Library)$" }, float = true })
+hl.window_rule({ match = { class = "^(kitty)$", title = "^(top|btop|htop)$" }, float = true })
+for _, t in ipairs({ "Open", "Choose Files", "Save As", "Confirm to replace files", "File Operation Progress" }) do
+    hl.window_rule({ match = { title = "^(" .. t .. ")$" }, float = true })
+end
+
+hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.05 })
+hl.layer_rule({ match = { namespace = "rofi" }, blur = true, ignore_alpha = 1 })
+hl.layer_rule({ match = { namespace = "notifications" }, blur = true, ignore_alpha = 0.05 })
+hl.layer_rule({ match = { namespace = "swaync-notification-window" }, blur = true, ignore_alpha = 1 })
+hl.layer_rule({ match = { namespace = "swaync-control-center" }, blur = true, ignore_alpha = 1 })
+hl.layer_rule({ match = { namespace = "logout_dialog" }, blur = true })
+
+-- 5. Keybindings
+local mainMod = "SUPER"
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("hyprpicker -a"))
+local function closeActiveOrHideSteam()
+    local w = hl.get_active_window()
+    if w and w.class == "Steam" then
+        hl.exec_cmd(scrPath .. "/dontkillsteam.sh")
+    else
+        hl.dispatch(hl.dsp.window.close())
+    end
+end
+hl.bind(mainMod .. " + Q", closeActiveOrHideSteam)
+hl.bind("ALT + F4", closeActiveOrHideSteam)
+hl.bind(mainMod .. " + Delete", hl.dsp.exit())
+hl.bind(mainMod .. " + W", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + G", hl.dsp.group.toggle())
+hl.bind("ALT + Return", hl.dsp.window.fullscreen())
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(HOME .. "/.local/share/bin/lockscreen.sh"))
+hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.pin())
+hl.bind(mainMod .. " + Backspace", hl.dsp.exec_cmd(scrPath .. "/logoutlaunch.sh"))
+hl.bind("CONTROL + ALT + W", hl.dsp.exec_cmd("killall waybar || (env reload_flag=1 " .. scrPath .. "/wbarconfgen.sh)"))
+
+hl.bind("Page_Up", hl.dsp.exec_cmd(HOME .. "/.local/bin/double-pageup.sh"))
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("kitty"))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("kitty -e yazi"))
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("code"))
+hl.bind(mainMod .. " + F", hl.dsp.exec_cmd("zen-browser"))
+hl.bind("CONTROL + SHIFT + Escape", hl.dsp.exec_cmd(scrPath .. "/sysmonlaunch.sh"))
+
+hl.bind("SUPER + Super_L", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/rofilaunch.sh d"), { release = true })
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/rofilaunch.sh d"))
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/rofilaunch.sh w"))
+hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/rofilaunch.sh f"))
+
+hl.bind("F10", hl.dsp.exec_cmd(scrPath .. "/volumecontrol.sh -o m"), { locked = true })
+hl.bind("F11", hl.dsp.exec_cmd(scrPath .. "/volumecontrol.sh -o d"), { locked = true, repeating = true })
+hl.bind("F12", hl.dsp.exec_cmd(scrPath .. "/volumecontrol.sh -o i"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd(scrPath .. "/volumecontrol.sh -o m"), { locked = true })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(scrPath .. "/volumecontrol.sh -i m"), { locked = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(scrPath .. "/volumecontrol.sh -o d"), { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(scrPath .. "/volumecontrol.sh -o i"), { locked = true, repeating = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(scrPath .. "/brightnesscontrol.sh i"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(scrPath .. "/brightnesscontrol.sh d"), { locked = true, repeating = true })
+
+hl.bind(mainMod .. " + CONTROL + H", hl.dsp.group.prev())
+hl.bind(mainMod .. " + CONTROL + L", hl.dsp.group.next())
+hl.bind(mainMod .. " + CONTROL + SHIFT + H", hl.dsp.group.move_window({ direction = "b" }))
+hl.bind(mainMod .. " + CONTROL + SHIFT + L", hl.dsp.group.move_window({ direction = "f" }))
+
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh s"))
+hl.bind(mainMod .. " + CONTROL + P", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh sf"))
+hl.bind(mainMod .. " + ALT + P", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh m"))
+hl.bind("Print", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh p"))
+
+hl.bind(mainMod .. " + ALT + G", hl.dsp.exec_cmd(scrPath .. "/gamemode.sh"))
+hl.bind(mainMod .. " + ALT + Right", hl.dsp.exec_cmd(scrPath .. "/swwwallpaper.sh -n"))
+hl.bind(mainMod .. " + ALT + Left", hl.dsp.exec_cmd(scrPath .. "/swwwallpaper.sh -p"))
+hl.bind(mainMod .. " + ALT + Up", hl.dsp.exec_cmd(scrPath .. "/wbarconfgen.sh n"))
+hl.bind(mainMod .. " + ALT + Down", hl.dsp.exec_cmd(scrPath .. "/wbarconfgen.sh p"))
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/wallbashtoggle.sh -m"))
+hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/themeselect.sh"))
+hl.bind(mainMod .. " + SHIFT + A", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/rofiselect.sh"))
+hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/themestyle.sh"))
+hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/swwwallselect.sh"))
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/cliphist.sh c"))
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/cliphist.sh"))
+hl.bind(mainMod .. " + K", hl.dsp.exec_cmd(scrPath .. "/keyboardswitch.sh"))
+hl.bind(mainMod .. " + slash", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/keybinds_hint.sh c"))
+hl.bind(mainMod .. " + ALT + A", hl.dsp.exec_cmd("pkill -x rofi || " .. scrPath .. "/animations.sh"))
+hl.bind(mainMod .. " + ALT + D", hl.dsp.exec_cmd(HOME .. "/.local/share/bin/hypr-display-settings.py"))
+hl.bind(mainMod .. " + ALT + N", hl.dsp.exec_cmd("python3 " .. HOME .. "/.local/share/bin/nightlight-gui.py"))
+
+hl.bind(mainMod .. " + Left", hl.dsp.focus({ direction = "left" }))
+hl.bind(mainMod .. " + Right", hl.dsp.focus({ direction = "right" }))
+hl.bind(mainMod .. " + Up", hl.dsp.focus({ direction = "up" }))
+hl.bind(mainMod .. " + Down", hl.dsp.focus({ direction = "down" }))
+hl.bind("ALT + Tab", hl.dsp.focus({ direction = "down" }))
+
+for i = 1, 10 do
+    local key = tostring(i % 10)
+    local ws = tostring(i)
+    hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = ws }))
+    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = ws }))
+    hl.bind(mainMod .. " + ALT + " .. key, hl.dsp.window.move({ workspace = ws, follow = false }))
+end
+
+hl.bind(mainMod .. " + CONTROL + Right", hl.dsp.focus({ workspace = "r+1" }))
+hl.bind(mainMod .. " + CONTROL + Left", hl.dsp.focus({ workspace = "r-1" }))
+hl.bind(mainMod .. " + CONTROL + Down", hl.dsp.focus({ workspace = "empty" }))
+
+hl.bind(mainMod .. " + SHIFT + Right", hl.dsp.window.resize({ x = 30, y = 0 }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + Left", hl.dsp.window.resize({ x = -30, y = 0 }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + Up", hl.dsp.window.resize({ x = 0, y = -30 }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + Down", hl.dsp.window.resize({ x = 0, y = 30 }), { repeating = true })
+
+hl.bind(mainMod .. " + CONTROL + ALT + Right", hl.dsp.window.move({ workspace = "r+1" }))
+hl.bind(mainMod .. " + CONTROL + ALT + Left", hl.dsp.window.move({ workspace = "r-1" }))
+
+local function moveActiveDir(dx, dy, dir)
+    return function()
+        local w = hl.get_active_window()
+        if w and w.floating then
+            hl.dispatch(hl.dsp.window.move({ exact = false, x = dx, y = dy }))
+        else
+            hl.dispatch(hl.dsp.window.move({ direction = dir }))
+        end
+    end
+end
+hl.bind(mainMod .. " + SHIFT + CONTROL + Left", moveActiveDir(-30, 0, "l"))
+hl.bind(mainMod .. " + SHIFT + CONTROL + Right", moveActiveDir(30, 0, "r"))
+hl.bind(mainMod .. " + SHIFT + CONTROL + Up", moveActiveDir(0, -30, "u"))
+hl.bind(mainMod .. " + SHIFT + CONTROL + Down", moveActiveDir(0, 30, "d"))
+
+hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag())
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize())
+hl.bind(mainMod .. " + Z", hl.dsp.window.drag())
+hl.bind(mainMod .. " + X", hl.dsp.window.resize())
+
+hl.bind(mainMod .. " + ALT + S", hl.dsp.window.move({ workspace = "special", follow = false }))
+hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special())
+hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
+LUAEOF
 
 # --- WRITE ~/.config/hypr/sync_cursor.sh ---
 echo -e "${CYAN}Writing ~/.config/hypr/sync_cursor.sh...${NC}"
@@ -3514,7 +4386,7 @@ cat << 'EOF' > "$HOME/.config/waybar/style.css"
 @import "theme.css";
 
 window#waybar {
-    background: @main-bg;
+    background: alpha(@main-bg, 0.45);
 }
 
 .modules-left {
@@ -3526,9 +4398,9 @@ window#waybar {
 }
 
 tooltip {
-    background: @main-bg;
+    background: alpha(@main-bg, 0.85);
     color: @main-fg;
-    border-radius: 0px;
+    border-radius: 10px;
     border-width: 0px;
 }
 
@@ -3536,13 +4408,13 @@ tooltip {
     box-shadow: none;
 	text-shadow: none;
     padding: 0px;
-    border-radius: 0px;
+    border-radius: 10px;
     margin-top: 3px;
     margin-bottom: 3px;
-    margin-left: 0px;
-    padding-left: 3px;
-    padding-right: 3px;
-    margin-right: 0px;
+    margin-left: 1px;
+    padding-left: 6px;
+    padding-right: 6px;
+    margin-right: 1px;
     color: @main-fg;
     animation: ws_normal 20s ease-in-out 1;
 }
@@ -3550,9 +4422,10 @@ tooltip {
 #workspaces button.active {
     background: @wb-act-bg;
     color: @wb-act-fg;
+    border-radius: 10px;
     margin-left: 3px;
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-left: 10px;
+    padding-right: 10px;
     margin-right: 3px;
     animation: ws_active 20s ease-in-out 1;
     transition: all 0.4s cubic-bezier(.55,-0.68,.48,1.682);
@@ -3561,6 +4434,7 @@ tooltip {
 #workspaces button:hover {
     background: @wb-hvr-bg;
     color: @wb-hvr-fg;
+    border-radius: 10px;
     animation: ws_hover 20s ease-in-out 1;
     transition: all 0.3s cubic-bezier(.55,-0.68,.48,1.682);
 }
@@ -3569,7 +4443,7 @@ tooltip {
     box-shadow: none;
 	text-shadow: none;
     padding: 0px;
-    border-radius: 0px;
+    border-radius: 10px;
     margin-top: 3px;
     margin-bottom: 3px;
     margin-left: 0px;
@@ -3914,7 +4788,7 @@ alias mkdir='mkdir -p'
 
 
 # Added by Antigravity CLI installer
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/share/bin:$HOME/.local/bin:$PATH"
 
 # opencode
 export PATH=$HOME/.opencode/bin:$PATH
@@ -3955,6 +4829,7 @@ source /usr/share/cachyos-fish-config/cachyos-config.fish
 function fish_greeting
 end
 set -gx EDITOR vim
+fish_add_path -p "$HOME/.local/share/bin" "$HOME/.local/bin"
 
 # Custom eza aliases to hide metadata
 alias l='eza -lh --icons=auto --no-permissions --no-user --no-filesize --time-style="+%Y/%-m/%-d %I:%M %p"'
@@ -4241,13 +5116,12 @@ if [ -d "${SRC_DIRS[0]}" ]; then
     echo -e "Found driver source directory: ${CYAN}$DRIVER_DIR${NC} (Version: ${CYAN}$DRIVER_VER${NC})"
     
     # Locate patch_driver.py
-    SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
     if [ -f "$SCRIPT_DIR/patch_driver.py" ]; then
         PATCH_SCRIPT="$SCRIPT_DIR/patch_driver.py"
     else
         # If script is run via curl or in a temp location, fetch patch_driver.py from remote repo
         echo -e "${CYAN}Downloading patch_driver.py from GitHub repository...${NC}"
-        curl -sSL -o /tmp/patch_driver.py https://raw.githubusercontent.com/omarahmed321/cachyos-restore/main/patch_driver.py || wget -q -O /tmp/patch_driver.py https://raw.githubusercontent.com/omarahmed321/cachyos-restore/main/patch_driver.py
+        curl -sSL -o /tmp/patch_driver.py https://raw.githubusercontent.com/omarahmed321/cachy-os-config-related/main/patch_driver.py || wget -q -O /tmp/patch_driver.py https://raw.githubusercontent.com/omarahmed321/cachy-os-config-related/main/patch_driver.py
         PATCH_SCRIPT="/tmp/patch_driver.py"
     fi
     
@@ -4277,8 +5151,8 @@ if [ "$GPU_VENDOR" = "nvidia" ]; then
     echo -e "\n${BLUE}${BOLD}Configuring Nvidia DRM modesetting...${NC}"
     echo -e "${CYAN}Setting clean default in /etc/modprobe.d/nvidia.conf...${NC}"
     sudo tee /etc/modprobe.d/nvidia.conf >/dev/null << 'NVIEOF'
-options nvidia_drm modeset=1
-options nvidia NVreg_RegistryDwords="PerfLevelSrc=0x2222"
+options nvidia_drm modeset=1 fbdev=1
+options nvidia NVreg_DynamicPowerManagement=0x00 NVreg_PreserveVideoMemoryAllocations=1
 NVIEOF
     echo -e "${GREEN}[OK] Nvidia DRM configured successfully!${NC}"
 else
@@ -4362,16 +5236,20 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
  * Zen Browser - Terminal Style (Transparent & Borderless)
  */
 
-/* Enable transparency on the main window and all content wrappers */
+/* Keep minimal Zen Browser UI chrome transparent without forcing transparent HTML canvases */
 :root,
 #main-window,
-#browser,
+#navigator-toolbox,
+#nav-bar,
+#titlebar,
+#TabsToolbar,
+#zen-appcontent-navbar-container,
+#zen-sidebar-top-buttons,
 #appcontent,
-browser,
+#tabbrowser-tabpanels,
 .browserSidebarContainer,
 #content-deck,
-#tabbrowser-deck,
-#tabbrowser-tabbox {
+#tabbrowser-deck {
     background-color: transparent !important;
     background: transparent !important;
     border: none !important;
@@ -4419,14 +5297,18 @@ ZENCHROME
         # Write userContent.css
         cat << 'ZENCONTENT' > "$profile/chrome/userContent.css"
 /*
- * Zen Browser - Web Content Font & Color Optimization
+ * Zen Browser - Web Content Font & Clean Light/Dark Page Support
  */
 
-/* Force the exact terminal background color on all pages */
-@-moz-document url-prefix(http), url-prefix(https), url-prefix(about:) {
+/* Clean minimal look only on empty/new-tab pages */
+@-moz-document url("about:blank"), url("about:newtab"), url("about:home") {
     :root, body, html {
-        background-color: #090a09 !important;
+        background-color: #141619 !important;
     }
+}
+
+/* Smooth font rendering without overriding website colors */
+@-moz-document url-prefix(http), url-prefix(https), url-prefix(about:) {
     body, p, span, a, li, h1, h2, h3, h4, h5, h6, input, textarea, button {
         -webkit-font-smoothing: antialiased !important;
         -moz-osx-font-smoothing: grayscale !important;
@@ -4436,13 +5318,13 @@ ZENCHROME
 ZENCONTENT
 
         # Write user.js
-        # Write user.js
         cat << 'ZENUSERJS' > "$profile/user.js"
 // Enable userChrome.css customizations
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 
-// Enable native Linux window transparency in Zen Browser
-user_pref("browser.tabs.allow_transparent_browser", true);
+// Keep website canvases normal (white on light pages, dark on dark pages);
+// window transparency is handled cleanly by Hyprland compositor opacity + blur.
+user_pref("browser.tabs.allow_transparent_browser", false);
 user_pref("widget.transparent-windows", true);
 user_pref("zen.widget.linux.transparency", true);
 
@@ -4720,25 +5602,34 @@ fi
 echo -e "\n${BLUE}${BOLD}Refreshing themes, icon caches, and font caches...${NC}"
 fc-cache -f
 
-# Switch theme using HyDE's built-in tool
-if [ -f "$HOME/.local/share/bin/themeswitch.sh" ]; then
-    echo -e "${CYAN}Switching HyDE theme to 'Gruvbox Retro'...${NC}"
-    # Run in background or with suppressions
-    "$HOME/.local/share/bin/themeswitch.sh" "Gruvbox Retro" &>/dev/null || true
+# Copy default wallpaper from script directory to the theme wallpapers directory
+WALLPAPER_SRC=""
+if [ -f "$SCRIPT_DIR/wallpapers/background_for_me.jpg" ]; then
+    WALLPAPER_SRC="$SCRIPT_DIR/wallpapers/background_for_me.jpg"
+elif [ -f "$SCRIPT_DIR/background-for-me.jpg" ]; then
+    WALLPAPER_SRC="$SCRIPT_DIR/background-for-me.jpg"
 fi
 
-# Copy default wallpaper from script directory to the theme wallpapers directory
-SCRIPT_DIR="$(dirname "$(realpath "$0")")"
-if [ -f "$SCRIPT_DIR/wallpapers/background_for_me.jpg" ]; then
+if [ -n "$WALLPAPER_SRC" ]; then
     echo -e "${CYAN}Deploying custom wallpaper background_for_me.jpg...${NC}"
-    mkdir -p "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers"
-    cp "$SCRIPT_DIR/wallpapers/background_for_me.jpg" "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg"
+    mkdir -p "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers" "$HOME/Pictures/Wallpapers"
+    cp -f "$WALLPAPER_SRC" "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg"
+    cp -f "$WALLPAPER_SRC" "$HOME/Pictures/Wallpapers/background-for-me.jpg"
+    ln -sf "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg" "$HOME/.config/hyde/themes/Gruvbox Retro/wall.set"
+fi
+
+# Switch theme using HyDE's built-in tool
+if [ -f "$HOME/.local/share/bin/themeswitch.sh" ] && [ -d "$HOME/.config/hyde/themes/Gruvbox Retro" ]; then
+    echo -e "${CYAN}Switching HyDE theme to 'Gruvbox Retro'...${NC}"
+    "$HOME/.local/share/bin/themeswitch.sh" "Gruvbox Retro" &>/dev/null || true
+    if [ -f "$HOME/.config/hypr/themes/theme.conf" ]; then
+        sed -i -E 's|^layerrule[[:space:]]*=[[:space:]]*blur,[[:space:]]*waybar|layerrule = blur 1, match:namespace waybar|g' "$HOME/.config/hypr/themes/theme.conf"
+    fi
 fi
 
 # Ensure default wallpaper is set to 'background_for_me.jpg' and cache is fully generated
 if [ -f "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg" ]; then
     echo -e "${CYAN}Setting default wallpaper to 'background_for_me.jpg'...${NC}"
-    # Ensure the theme's default wallpaper symlink is set to background_for_me.jpg
     mkdir -p "$HOME/.config/hyde/themes/Gruvbox Retro"
     ln -sf "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg" "$HOME/.config/hyde/themes/Gruvbox Retro/wall.set"
     
@@ -4749,13 +5640,13 @@ if [ -f "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jp
 fi
 
 # Launch Display & Mouse Settings Manager GUI if running in a graphical session
-if [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; then
+if [ "$NON_INTERACTIVE" != "true" ] && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; }; then
     echo -e "\n${BLUE}${BOLD}Launching Display & Mouse Settings GUI...${NC}"
     python3 "$HOME/.local/share/bin/hypr-display-settings.py" || true
 fi
 
 # Launch Night Light Setup Wizard if running in a graphical session
-if [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; then
+if [ "$NON_INTERACTIVE" != "true" ] && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; }; then
     echo -e "\n${MAGENTA}${BOLD}┌──────────────────────────────────────────────────────────┐${NC}"
     echo -e "${MAGENTA}${BOLD}│  🌙  Night Light Setup                                    │${NC}"
     echo -e "${MAGENTA}${BOLD}├──────────────────────────────────────────────────────────┤${NC}"
@@ -4775,11 +5666,13 @@ fi
 
 # Optional: Permanently disable pam_faillock account lockout policy on the system
 DISABLE_FAILLOCK_OPTION="n"
-echo -e "\n${YELLOW}[INFO] Entering a wrong sudo password multiple times can trigger user lockout (pam_faillock)"
-echo -e "which locks your account for 10 minutes. You can permanently disable this policy.${NC}"
-read -p "Do you want to permanently disable account lockouts on this system? (y/n) [n]: " faillock_choice
-if [[ "$faillock_choice" =~ ^[Yy]$ ]]; then
-    DISABLE_FAILLOCK_OPTION="y"
+if [ "$NON_INTERACTIVE" != "true" ]; then
+    echo -e "\n${YELLOW}[INFO] Entering a wrong sudo password multiple times can trigger user lockout (pam_faillock)"
+    echo -e "which locks your account for 10 minutes. You can permanently disable this policy.${NC}"
+    read -p "Do you want to permanently disable account lockouts on this system? (y/n) [n]: " faillock_choice
+    if [[ "$faillock_choice" =~ ^[Yy]$ ]]; then
+        DISABLE_FAILLOCK_OPTION="y"
+    fi
 fi
 
 if [ "$DISABLE_FAILLOCK_OPTION" = "y" ]; then
@@ -4861,6 +5754,16 @@ $color13 = rgb({color13.strip})
 $color14 = rgb({color14.strip})
 $color15 = rgb({color15.strip})
 EOF
+
+# Generate pywal cache immediately so Hyprland, Kitty, Waybar, and Hyprlock sources exist
+if command -v wal &>/dev/null; then
+    WAL_IMG="$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg"
+    [ ! -f "$WAL_IMG" ] && WAL_IMG="$HOME/Pictures/Wallpapers/background-for-me.jpg"
+    if [ -f "$WAL_IMG" ]; then
+        echo -e "${CYAN}Generating pywal color cache from $(basename "$WAL_IMG")...${NC}"
+        wal -n -q -i "$WAL_IMG" || true
+    fi
+fi
 
 # --- WRITE HYPRLOCK CONFIG ---
 echo -e "${CYAN}Writing ~/.config/hypr/hyprlock.conf...${NC}"
@@ -5397,6 +6300,7 @@ echo -e "  ${YELLOW}setup-zen-mode.sh${NC}            : Toggle minimal Zen Mode 
 
 echo -e "\n${BLUE}${BOLD}Display, Screen & Cursor:${NC}"
 echo -e "  ${CYAN}hypr-display-settings.py${NC}     : Resolution, custom Hz text entry, scaling & mouse"
+echo -e "  ${CYAN}monitor-layout-gui.py${NC}        : Visual GUI to align Left/Right screens up/down vs Center"
 echo -e "  ${CYAN}sddm-screen-config.py${NC}        : Select monitor for SDDM login screen"
 echo -e "  ${CYAN}setup-initial-cursor-screen.py${NC}: Select default screen for cursor on boot"
 echo -e "  ${CYAN}monitor-alignment.sh${NC}         : Dual monitor cursor alignment calibration"
@@ -5439,7 +6343,7 @@ fi
 # Deploy all unified repo scripts to user bin
 if [ -d "$SCRIPT_DIR" ]; then
     mkdir -p "$HOME/.local/share/bin"
-    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh hypr-display-settings.py nightlight-gui.py sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
+    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh setup-waybar-custom.sh hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
         if [ -f "$SCRIPT_DIR/$tool" ]; then
             cp "$SCRIPT_DIR/$tool" "$HOME/.local/share/bin/"
             chmod +x "$HOME/.local/share/bin/$tool"
@@ -5452,16 +6356,20 @@ fi # End of opt_deploy_dots
 echo -e "\n${GREEN}${BOLD}======================================================================${NC}"
 echo -e "${GREEN}${BOLD}   CONGRATULATIONS! System Restoration is Complete!                  ${NC}"
 echo -e "${GREEN}${BOLD}======================================================================${NC}"
-read -p "Would you like to reboot the system now to apply all changes? (y/n) [y]: " reboot_confirm
-reboot_confirm="${reboot_confirm:-y}"
-if [[ "$reboot_confirm" =~ ^[Yy]$ ]]; then
-    echo -e "${YELLOW}Rebooting the system in 5 seconds...${NC}"
-    for i in {5..1}; do
-        echo -e "  Rebooting in ${CYAN}$i${NC} seconds..."
-        sleep 1
-    done
-    echo -e "${BLUE}Rebooting now...${NC}"
-    sudo reboot
+if [ "$NON_INTERACTIVE" = "true" ]; then
+    echo -e "${GREEN}[OK] Done! Non-interactive restoration finished.${NC}"
 else
-    echo -e "${GREEN}[OK] Done! Please reboot manually later to apply all configurations.${NC}"
+    read -p "Would you like to reboot the system now to apply all changes? (y/n) [y]: " reboot_confirm
+    reboot_confirm="${reboot_confirm:-y}"
+    if [[ "$reboot_confirm" =~ ^[Yy]$ ]]; then
+        echo -e "${YELLOW}Rebooting the system in 5 seconds...${NC}"
+        for i in {5..1}; do
+            echo -e "  Rebooting in ${CYAN}$i${NC} seconds..."
+            sleep 1
+        done
+        echo -e "${BLUE}Rebooting now...${NC}"
+        sudo reboot
+    else
+        echo -e "${GREEN}[OK] Done! Please reboot manually later to apply all configurations.${NC}"
+    fi
 fi

@@ -43,6 +43,7 @@ WP_PATH=$(find_tool "setup-wordpress-local.sh")
 POLKIT_PATH=$(find_tool "fix-polkit-localwp.sh")
 NIGHTLIGHT_PATH=$(find_tool "nightlight-gui.py")
 DISPLAY_PATH=$(find_tool "hypr-display-settings.py")
+LAYOUT_GUI_PATH=$(find_tool "monitor-layout-gui.py")
 ALIGNMENT_PATH=$(find_tool "monitor-alignment.sh")
 WAYBAR_PATH=$(find_tool "setup-waybar-glassmorphism.sh")
 PAGEUP_PATH=$(find_tool "double-pageup.sh")
@@ -76,6 +77,9 @@ launch_display_settings() {
 }
 launch_cursor_alignment() {
     if [ -n "$ALIGNMENT_PATH" ]; then bash "$ALIGNMENT_PATH"; else echo -e "${RED}[ERROR] monitor-alignment.sh not found!${NC}"; fi
+}
+launch_monitor_layout_gui() {
+    if [ -n "$LAYOUT_GUI_PATH" ]; then python3 "$LAYOUT_GUI_PATH" & else echo -e "${RED}[ERROR] monitor-layout-gui.py not found!${NC}"; fi
 }
 launch_waybar_setup() {
     if [ -n "$WAYBAR_PATH" ]; then bash "$WAYBAR_PATH"; else echo -e "${RED}[ERROR] setup-waybar-glassmorphism.sh not found!${NC}"; fi
@@ -135,7 +139,8 @@ gui_menu() {
 13. 🚀 View Command 'omar' System Help
 14. 🌐 Zen Browser Glassmorphism Theme (setup-zen-browser-theme.sh)
 15. 🎯 Initial Boot Cursor Screen Selector
-16. 🚫 SDDM Screen Visibility Disabler (Turn OFF SDDM on Secondary Screens)"
+16. 🚫 SDDM Screen Visibility Disabler (Turn OFF SDDM on Secondary Screens)
+17. 📐 Monitor Layout & Vertical Alignment GUI (Left/Right vs Center)"
 
     if command -v rofi &>/dev/null; then
         SELECTION=$(echo -e "$OPTIONS" | rofi -dmenu -i -p "CachyOS Control Panel:")
@@ -160,7 +165,8 @@ gui_menu() {
             "14. 🌐 Zen Browser Glassmorphism Theme" \
             "15. 🎯 Initial Boot Cursor Screen Selector" \
             "16. 🚫 SDDM Screen Visibility Disabler" \
-            --width=540 --height=620 2>/dev/null)
+            "17. 📐 Monitor Layout & Vertical Alignment GUI" \
+            --width=540 --height=640 2>/dev/null)
     else
         cli_menu
         return
@@ -183,6 +189,7 @@ gui_menu() {
         *"Zen Browser Glassmorphism"*) launch_zen_browser ;;
         *"Boot Cursor Screen"*) launch_boot_cursor ;;
         *"SDDM Screen Visibility Disabler"*) launch_sddm_off_screen ;;
+        *"Monitor Layout & Vertical Alignment GUI"*) launch_monitor_layout_gui ;;
         *) exit 0 ;;
     esac
 }
@@ -215,9 +222,10 @@ EOF
         echo -e "  ${GREEN}${BOLD}14)${NC} 🌐 Zen Browser Glassmorphism Theme (${YELLOW}setup-zen-browser-theme.sh${NC})"
         echo -e "  ${GREEN}${BOLD}15)${NC} 🎯 Initial Boot Cursor Screen Selector (${YELLOW}setup-initial-cursor-screen.py${NC})"
         echo -e "  ${GREEN}${BOLD}16)${NC} 🚫 SDDM Screen Visibility Disabler (${YELLOW}sddm-off-screen-config.py${NC})"
-        echo -e "  ${RED}${BOLD}17)${NC} 🚪 Exit"
+        echo -e "  ${GREEN}${BOLD}17)${NC} 📐 Monitor Layout & Vertical Alignment GUI (${YELLOW}monitor-layout-gui.py${NC})"
+        echo -e "  ${RED}${BOLD}18)${NC} 🚪 Exit"
         echo -e "${CYAN}--------------------------------------------------------------${NC}"
-        read -p " Select choice [1-17]: " choice
+        read -p " Select choice [1-18]: " choice
 
         case "$choice" in
             1) launch_fav_setup; read -p "Press Enter to continue..." ;;
@@ -236,7 +244,8 @@ EOF
             14) launch_zen_browser; read -p "Press Enter to continue..." ;;
             15) launch_boot_cursor; read -p "Press Enter to continue..." ;;
             16) launch_sddm_off_screen; read -p "Press Enter to continue..." ;;
-            17|q|Q) echo -e "${GREEN}Goodbye!${NC}"; exit 0 ;;
+            17) launch_monitor_layout_gui; read -p "Press Enter to continue..." ;;
+            18|q|Q) echo -e "${GREEN}Goodbye!${NC}"; exit 0 ;;
             *) echo -e "${RED}[!] Invalid choice.${NC}"; sleep 1 ;;
         esac
     done
