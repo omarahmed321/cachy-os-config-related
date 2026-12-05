@@ -2346,7 +2346,14 @@ EOF
 
 echo -e "${CYAN}Writing Code - OSS configurations...${NC}"
 mkdir -p "$HOME/.config/Code - OSS/User"
-cp "$HOME/.config/Code/User/settings.json" "$HOME/.config/Code - OSS/User/settings.json"
+if [ -f "$SCRIPT_DIR/dotfiles/vscode/Code/User/settings.json" ]; then
+    sed "s|/home/omar|$HOME|g" "$SCRIPT_DIR/dotfiles/vscode/Code/User/settings.json" > "$HOME/.config/Code/User/settings.json"
+fi
+if [ -f "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" ]; then
+    sed "s|/home/omar|$HOME|g" "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" > "$HOME/.config/Code - OSS/User/settings.json"
+else
+    cp "$HOME/.config/Code/User/settings.json" "$HOME/.config/Code - OSS/User/settings.json"
+fi
 cat << 'EOF' > "$HOME/.config/Code - OSS/User/keybindings.json"
 // Place your key bindings in this file to override the defaults
 [
@@ -2449,6 +2456,12 @@ EOF
     if [ -f "$HOME/.config/hypr/themes/theme.conf" ]; then
         sed -i -E 's|^layerrule[[:space:]]*=[[:space:]]*blur,[[:space:]]*waybar|layerrule = blur 1, match:namespace waybar|g' "$HOME/.config/hypr/themes/theme.conf"
     fi
+fi
+
+# Apply Omar's custom rounded translucent Waybar dynamically
+if [ -f "$SCRIPT_DIR/setup-waybar-custom.sh" ]; then
+    echo -e "${CYAN}Applying custom rounded translucent Waybar...${NC}"
+    bash "$SCRIPT_DIR/setup-waybar-custom.sh" || true
 fi
 
 # Deploy Bibata-Modern-Ice cursor theme locally (passwordless and robust)
@@ -3486,7 +3499,7 @@ cat << 'LUAEOF' > "$HOME/.config/hypr/hyprland.lua"
 -- themes/theme.conf, themes/colors.conf, animations.conf, ~/.cache/wal/colors-hyprland.conf,
 -- and userprefs.conf so all GUI tools, theme switchers, and pywal hooks work live.
 
-local HOME = os.getenv("HOME") or "/home/omar"
+local HOME = os.getenv("HOME") or ("/home/" .. (os.getenv("USER") or "omar"))
 local scrPath = HOME .. "/.local/share/bin"
 local hyprDir = HOME .. "/.config/hypr"
 
@@ -5627,6 +5640,12 @@ if [ -f "$HOME/.local/share/bin/themeswitch.sh" ] && [ -d "$HOME/.config/hyde/th
     fi
 fi
 
+# Apply Omar's custom rounded translucent Waybar dynamically
+if [ -f "$SCRIPT_DIR/setup-waybar-custom.sh" ]; then
+    echo -e "${CYAN}Applying custom rounded translucent Waybar...${NC}"
+    bash "$SCRIPT_DIR/setup-waybar-custom.sh" || true
+fi
+
 # Ensure default wallpaper is set to 'background_for_me.jpg' and cache is fully generated
 if [ -f "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg" ]; then
     echo -e "${CYAN}Setting default wallpaper to 'background_for_me.jpg'...${NC}"
@@ -6343,7 +6362,7 @@ fi
 # Deploy all unified repo scripts to user bin
 if [ -d "$SCRIPT_DIR" ]; then
     mkdir -p "$HOME/.local/share/bin"
-    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh setup-waybar-custom.sh hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
+    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh setup-waybar-custom.sh prayer_times.py hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
         if [ -f "$SCRIPT_DIR/$tool" ]; then
             cp "$SCRIPT_DIR/$tool" "$HOME/.local/share/bin/"
             chmod +x "$HOME/.local/share/bin/$tool"

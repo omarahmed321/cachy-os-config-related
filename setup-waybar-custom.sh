@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Dedicated script to apply Omar's custom rounded translucent Waybar setup
+# Dedicated script to apply Omar's custom rounded translucent Waybar setup dynamically on any CachyOS system
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOT_WAYBAR="$SCRIPT_DIR/dotfiles/waybar"
 
-mkdir -p "$HOME/.config/waybar" "$HOME/.config/hyde/wallbash/Wall-Ways"
+mkdir -p "$HOME/.config/waybar" "$HOME/.config/hyde/wallbash/Wall-Ways" "$HOME/.local/share/bin"
 
 if [ -d "$DOT_WAYBAR" ]; then
-    cp -f "$DOT_WAYBAR/config.jsonc" "$HOME/.config/waybar/config.jsonc"
+    sed "s|/home/omar|$HOME|g" "$DOT_WAYBAR/config.jsonc" > "$HOME/.config/waybar/config.jsonc"
     cp -f "$DOT_WAYBAR/style.css" "$HOME/.config/waybar/style.css"
     [ -f "$DOT_WAYBAR/waybar.dcol" ] && cp -f "$DOT_WAYBAR/waybar.dcol" "$HOME/.config/hyde/wallbash/Wall-Ways/waybar.dcol"
 else
@@ -16,10 +16,17 @@ else
     exit 1
 fi
 
-if pgrep -x waybar >/dev/null 2>&1; then
-    killall waybar || true
-    sleep 0.4
+if [ -f "$SCRIPT_DIR/prayer_times.py" ]; then
+    cp -f "$SCRIPT_DIR/prayer_times.py" "$HOME/.local/share/bin/prayer_times.py"
+    chmod +x "$HOME/.local/share/bin/prayer_times.py"
 fi
 
-nohup waybar --config "$HOME/.config/waybar/config.jsonc" --style "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
-echo "[OK] Custom rounded Waybar applied and restarted."
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    if pgrep -x waybar >/dev/null 2>&1; then
+        killall waybar || true
+        sleep 0.4
+    fi
+    nohup waybar --config "$HOME/.config/waybar/config.jsonc" --style "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
+fi
+
+echo "[OK] Custom rounded Waybar applied."

@@ -3,7 +3,7 @@
 -- themes/theme.conf, themes/colors.conf, animations.conf, ~/.cache/wal/colors-hyprland.conf,
 -- and userprefs.conf so all GUI tools, theme switchers, and pywal hooks work live.
 
-local HOME = os.getenv("HOME") or "/home/omar"
+local HOME = os.getenv("HOME") or ("/home/" .. (os.getenv("USER") or "omar"))
 local scrPath = HOME .. "/.local/share/bin"
 local hyprDir = HOME .. "/.config/hypr"
 
