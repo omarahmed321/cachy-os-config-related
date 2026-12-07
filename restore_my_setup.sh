@@ -2448,7 +2448,7 @@ if [ -d "$HOME/hyde/Configs" ]; then
 layerrule = no_anim 1, match:namespace hyprpicker
 layerrule = no_anim 1, match:namespace selection
 
-source = $HOME/.config/hypr/animations/animations-optimized.conf
+source = $HOME/.config/hypr/animations/animations-smooth.conf
 EOF
     fi
 

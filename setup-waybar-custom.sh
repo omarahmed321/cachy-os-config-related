@@ -3,7 +3,13 @@ set -euo pipefail
 
 # Dedicated script to apply Omar's custom rounded translucent Waybar setup dynamically on any CachyOS system
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DOT_WAYBAR="$SCRIPT_DIR/dotfiles/waybar"
+if [ -d "$SCRIPT_DIR/dotfiles/waybar" ]; then
+    DOT_WAYBAR="$SCRIPT_DIR/dotfiles/waybar"
+elif [ -d "$HOME/cachy-os-config-related/dotfiles/waybar" ]; then
+    DOT_WAYBAR="$HOME/cachy-os-config-related/dotfiles/waybar"
+else
+    DOT_WAYBAR="$SCRIPT_DIR/dotfiles/waybar"
+fi
 
 mkdir -p "$HOME/.config/waybar" "$HOME/.config/hyde/wallbash/Wall-Ways" "$HOME/.local/share/bin"
 
