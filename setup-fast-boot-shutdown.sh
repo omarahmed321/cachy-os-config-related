@@ -70,7 +70,7 @@ if [ -f /etc/default/limine ]; then
     fi
 fi
 
-if [ -f /boot/limine.conf ]; then
+if sudo test -f /boot/limine.conf; then
     sudo sed -i 's/^timeout: .*/timeout: 1/' /boot/limine.conf || true
 fi
 
