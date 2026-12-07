@@ -2464,6 +2464,12 @@ if [ -f "$SCRIPT_DIR/setup-waybar-custom.sh" ]; then
     bash "$SCRIPT_DIR/setup-waybar-custom.sh" || true
 fi
 
+# Apply Omar's silky 240Hz + fast fade animations dynamically
+if [ -f "$SCRIPT_DIR/setup-animations.sh" ]; then
+    echo -e "${CYAN}Applying silky 240Hz animations...${NC}"
+    bash "$SCRIPT_DIR/setup-animations.sh" || true
+fi
+
 # Deploy Bibata-Modern-Ice cursor theme locally (passwordless and robust)
 if [ ! -d "$HOME/.icons/Bibata-Modern-Ice" ]; then
     echo -e "${CYAN}Installing Bibata-Modern-Ice cursor theme locally...${NC}"
@@ -5646,6 +5652,12 @@ if [ -f "$SCRIPT_DIR/setup-waybar-custom.sh" ]; then
     bash "$SCRIPT_DIR/setup-waybar-custom.sh" || true
 fi
 
+# Apply Omar's silky 240Hz + fast fade animations dynamically
+if [ -f "$SCRIPT_DIR/setup-animations.sh" ]; then
+    echo -e "${CYAN}Applying silky 240Hz animations...${NC}"
+    bash "$SCRIPT_DIR/setup-animations.sh" || true
+fi
+
 # Ensure default wallpaper is set to 'background_for_me.jpg' and cache is fully generated
 if [ -f "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg" ]; then
     echo -e "${CYAN}Setting default wallpaper to 'background_for_me.jpg'...${NC}"
@@ -6362,7 +6374,7 @@ fi
 # Deploy all unified repo scripts to user bin
 if [ -d "$SCRIPT_DIR" ]; then
     mkdir -p "$HOME/.local/share/bin"
-    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh setup-waybar-custom.sh prayer_times.py hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
+    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh setup-waybar-custom.sh setup-animations.sh prayer_times.py hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
         if [ -f "$SCRIPT_DIR/$tool" ]; then
             cp "$SCRIPT_DIR/$tool" "$HOME/.local/share/bin/"
             chmod +x "$HOME/.local/share/bin/$tool"
