@@ -5181,6 +5181,11 @@ else
     fi
 fi
 
+# Apply Fast Boot, Fast Shutdown & Anti-Stutter optimizations dynamically
+if [ -f "$SCRIPT_DIR/setup-fast-boot-shutdown.sh" ]; then
+    bash "$SCRIPT_DIR/setup-fast-boot-shutdown.sh" || true
+fi
+
 # Robustly clone and patch preset HyDE themes to ensure Waybar theme switches work perfectly out-of-the-box
 if [ -f "$HOME/hyde/Scripts/themepatcher.lst" ] && [ -f "$HOME/hyde/Scripts/themepatcher.sh" ]; then
     echo -e "\n${BLUE}${BOLD}Installing and patching missing preset HyDE themes...${NC}"
@@ -6374,7 +6379,7 @@ fi
 # Deploy all unified repo scripts to user bin
 if [ -d "$SCRIPT_DIR" ]; then
     mkdir -p "$HOME/.local/share/bin"
-    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh setup-waybar-custom.sh setup-animations.sh prayer_times.py hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
+    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh setup-waybar-custom.sh setup-animations.sh setup-fast-boot-shutdown.sh prayer_times.py hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
         if [ -f "$SCRIPT_DIR/$tool" ]; then
             cp "$SCRIPT_DIR/$tool" "$HOME/.local/share/bin/"
             chmod +x "$HOME/.local/share/bin/$tool"

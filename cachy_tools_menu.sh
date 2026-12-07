@@ -48,6 +48,7 @@ ALIGNMENT_PATH=$(find_tool "monitor-alignment.sh")
 WAYBAR_PATH=$(find_tool "setup-waybar-glassmorphism.sh")
 WAYBAR_CUSTOM_PATH=$(find_tool "setup-waybar-custom.sh")
 ANIMATIONS_PATH=$(find_tool "setup-animations.sh")
+FASTBOOT_PATH=$(find_tool "setup-fast-boot-shutdown.sh")
 PAGEUP_PATH=$(find_tool "double-pageup.sh")
 HOTSPOT_PATH=$(find_tool "start_hotspot.sh")
 
@@ -91,6 +92,9 @@ launch_waybar_custom() {
 }
 launch_animations_setup() {
     if [ -n "$ANIMATIONS_PATH" ]; then bash "$ANIMATIONS_PATH"; else echo -e "${RED}[ERROR] setup-animations.sh not found!${NC}"; fi
+}
+launch_fast_boot_shutdown() {
+    if [ -n "$FASTBOOT_PATH" ]; then bash "$FASTBOOT_PATH"; else echo -e "${RED}[ERROR] setup-fast-boot-shutdown.sh not found!${NC}"; fi
 }
 launch_double_pageup() {
     if [ -n "$PAGEUP_PATH" ]; then bash "$PAGEUP_PATH" & else echo -e "${RED}[ERROR] double-pageup.sh not found!${NC}"; fi
@@ -150,7 +154,8 @@ gui_menu() {
 16. 🚫 SDDM Screen Visibility Disabler (Turn OFF SDDM on Secondary Screens)
 17. 📐 Monitor Layout & Vertical Alignment GUI (Left/Right vs Center)
 18. 🎨 Custom Rounded Translucent Waybar (setup-waybar-custom.sh)
-19. ✨ Silky 240Hz Animations Setup (setup-animations.sh)"
+19. ✨ Silky 240Hz Animations Setup (setup-animations.sh)
+20. ⚡ Fast Boot, Fast Shutdown & Anti-Stutter Optimizer (setup-fast-boot-shutdown.sh)"
 
     if command -v rofi &>/dev/null; then
         SELECTION=$(echo -e "$OPTIONS" | rofi -dmenu -i -p "CachyOS Control Panel:")
@@ -178,7 +183,8 @@ gui_menu() {
             "17. 📐 Monitor Layout & Vertical Alignment GUI" \
             "18. 🎨 Custom Rounded Translucent Waybar" \
             "19. ✨ Silky 240Hz Animations Setup" \
-            --width=540 --height=680 2>/dev/null)
+            "20. ⚡ Fast Boot, Fast Shutdown & Anti-Stutter Optimizer" \
+            --width=540 --height=700 2>/dev/null)
     else
         cli_menu
         return
@@ -204,6 +210,7 @@ gui_menu() {
         *"Monitor Layout & Vertical Alignment GUI"*) launch_monitor_layout_gui ;;
         *"Custom Rounded Translucent Waybar"*) launch_waybar_custom ;;
         *"Silky 240Hz Animations Setup"*) launch_animations_setup ;;
+        *"Fast Boot, Fast Shutdown"*) launch_fast_boot_shutdown ;;
         *) exit 0 ;;
     esac
 }
@@ -239,9 +246,10 @@ EOF
         echo -e "  ${GREEN}${BOLD}17)${NC} 📐 Monitor Layout & Vertical Alignment GUI (${YELLOW}monitor-layout-gui.py${NC})"
         echo -e "  ${GREEN}${BOLD}18)${NC} 🎨 Custom Rounded Translucent Waybar (${YELLOW}setup-waybar-custom.sh${NC})"
         echo -e "  ${GREEN}${BOLD}19)${NC} ✨ Silky 240Hz Animations Setup (${YELLOW}setup-animations.sh${NC})"
-        echo -e "  ${RED}${BOLD}20)${NC} 🚪 Exit"
+        echo -e "  ${GREEN}${BOLD}20)${NC} ⚡ Fast Boot, Fast Shutdown & Anti-Stutter (${YELLOW}setup-fast-boot-shutdown.sh${NC})"
+        echo -e "  ${RED}${BOLD}21)${NC} 🚪 Exit"
         echo -e "${CYAN}--------------------------------------------------------------${NC}"
-        read -p " Select choice [1-20]: " choice
+        read -p " Select choice [1-21]: " choice
 
         case "$choice" in
             1) launch_fav_setup; read -p "Press Enter to continue..." ;;
@@ -263,7 +271,8 @@ EOF
             17) launch_monitor_layout_gui; read -p "Press Enter to continue..." ;;
             18) launch_waybar_custom; read -p "Press Enter to continue..." ;;
             19) launch_animations_setup; read -p "Press Enter to continue..." ;;
-            20|q|Q) echo -e "${GREEN}Goodbye!${NC}"; exit 0 ;;
+            20) launch_fast_boot_shutdown; read -p "Press Enter to continue..." ;;
+            21|q|Q) echo -e "${GREEN}Goodbye!${NC}"; exit 0 ;;
             *) echo -e "${RED}[!] Invalid choice.${NC}"; sleep 1 ;;
         esac
     done
