@@ -147,6 +147,12 @@ body,
 #appcontent {
     border-radius: 6px !important;
 }
+
+/* Calm dark-green selection in URL bar & UI (no bright neon highlight) */
+::selection {
+    background-color: #426B3A !important;
+    color: #D5FFCC !important;
+}
 ZENCHROME
 
         # Write userContent.css
@@ -214,6 +220,10 @@ user_pref("zen.urlbar.replace-newtab", false);
 // Disable session restore
 user_pref("browser.sessionstore.resume_session_once", false);
 user_pref("browser.sessionstore.resume_from_crash", false);
+
+// Calm dark-green text selection (instead of bright neon green)
+user_pref("ui.highlight", "#426B3A");
+user_pref("ui.highlighttext", "#D5FFCC");
 
 // Font optimizations
 user_pref("font.size.variable.x-western", 18);

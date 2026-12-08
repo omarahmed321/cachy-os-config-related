@@ -82,14 +82,14 @@ light.color=#<wallbash_1xa3>
 mid.light.color=#<wallbash_1xa3>
 dark.color=#<wallbash_1xa1>
 mid.color=#<wallbash_1xa1>
-highlight.color=#<wallbash_4xa8>
-inactive.highlight.color=#<wallbash_4xa8>
+highlight.color=#<wallbash_4xa2>
+inactive.highlight.color=#<wallbash_4xa2>
 text.color=#<wallbash_txt1>
 window.text.color=#<wallbash_txt1>
 button.text.color=#<wallbash_txt1>
 disabled.text.color=#<wallbash_1xa4>
 tooltip.text.color=#<wallbash_txt1>
-highlight.text.color=#<wallbash_1xa1>
+highlight.text.color=#<wallbash_4xa9>
 link.color=#<wallbash_4xa8>
 link.visited.color=#<wallbash_2xa8>
 
