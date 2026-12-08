@@ -79,8 +79,6 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
     --toolbar-bgcolor: #141619 !important;
     --toolbox-bgcolor: #141619 !important;
     --toolbox-bgcolor-inactive: #141619 !important;
-    --zen-hidden-toolbar-transition-duration: 0.26s !important;
-    --zen-hidden-toolbar-transition: 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 /* Kill Zen's built-in navy/purple workspace gradient layers */
@@ -118,10 +116,7 @@ body,
     outline: none !important;
 }
 
-/* Smooth native translate transition for sidebar in Compact Mode */
-#navigator-toolbox:not([animate='true']) {
-    transition: translate 0.26s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.26s ease !important;
-}
+
 
 /* Remove default splitters, borders and status boxes */
 #zen-sidebar-splitter,
