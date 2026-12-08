@@ -79,7 +79,8 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
     --toolbar-bgcolor: #141619 !important;
     --toolbox-bgcolor: #141619 !important;
     --toolbox-bgcolor-inactive: #141619 !important;
-    --zen-compact-mode-transition-duration: 0.28s !important;
+    --zen-hidden-toolbar-transition-duration: 0.26s !important;
+    --zen-hidden-toolbar-transition: 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 /* Kill Zen's built-in navy/purple workspace gradient layers */
@@ -117,18 +118,9 @@ body,
     outline: none !important;
 }
 
-/* Silky smooth hide/show animation for BOTH top bar and left sidebar in Compact Mode */
-#navigator-toolbox,
-#zen-appcontent-navbar-wrapper,
-#zen-appcontent-navbar-container {
-    transition:
-        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.22s ease,
-        margin 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        min-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        min-height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
+/* Smooth native translate transition for sidebar in Compact Mode */
+#navigator-toolbox:not([animate='true']) {
+    transition: translate 0.26s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.26s ease !important;
 }
 
 /* Remove default splitters, borders and status boxes */
@@ -209,9 +201,9 @@ user_pref("zen.view.compact.show-sidebar-and-toolbar-on-hover", false);
 // Remove the default 8px frame/borders around the browser content
 user_pref("zen.theme.content-element-separation", 0);
 
-// Collapse sidebar and hide tabs
+// Two-bar layout (top toolbar + left sidebar) so Ctrl+S Compact Mode hides/shows BOTH together
 user_pref("zen.view.sidebar-expanded", false);
-user_pref("zen.view.use-single-toolbar", true);
+user_pref("zen.view.use-single-toolbar", false);
 user_pref("zen.tabs.show-newtab-vertical", false);
 user_pref("zen.view.show-newtab-button-top", false);
 
@@ -234,9 +226,9 @@ user_pref("font.size.fixed.x-western", 15);
 user_pref("font.minimum-size.x-western", 13);
 ZENUSERJS
 
-        # Bind Ctrl+S to Toggle Compact Mode (hiding/showing both bars together)
+        # Keep Zen's native Ctrl+S (zen-compact-mode-toggle) intact without conflicting overrides
         cat << 'ZENKEYS' > "$profile/customKeys.json"
-{"key_openAddons":{"modifiers":"accel,shift","key":"A"},"key_savePage":{},"zen-compact-mode-toggle":{"modifiers":"accel","key":"S"},"zen-workspace-switch-10":{},"zen-workspace-switch-9":{},"zen-workspace-switch-8":{},"zen-workspace-switch-7":{},"zen-workspace-switch-6":{},"zen-workspace-switch-5":{},"zen-workspace-switch-4":{},"zen-workspace-switch-3":{},"zen-workspace-switch-2":{},"zen-workspace-switch-1":{}}
+{"key_openAddons":{"modifiers":"accel,shift","key":"A"},"zen-workspace-switch-10":{},"zen-workspace-switch-9":{},"zen-workspace-switch-8":{},"zen-workspace-switch-7":{},"zen-workspace-switch-6":{},"zen-workspace-switch-5":{},"zen-workspace-switch-4":{},"zen-workspace-switch-3":{},"zen-workspace-switch-2":{},"zen-workspace-switch-1":{}}
 ZENKEYS
 
         # Also force legacy stylesheets option in prefs.js if it exists
