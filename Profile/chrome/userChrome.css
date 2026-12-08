@@ -1,48 +1,82 @@
-/* =============================================================================
-   Zen Browser Glassmorphism & Pywal Theme (3-Island Floating Style)
-   ============================================================================= */
+/*
+ * Zen Browser - Glassy UI Chrome & Clean Web Content Viewport
+ */
 
-@import url("file:///" + osTargetFolder + "/colors.css");
-
+/* Window, Topbar & Sidebar Shell Transparency (Unified Glass — No Navy/Dark Tint) */
 :root {
-  --zen-dark-bg: rgba(29, 32, 33, 0.75);
-  --zen-glass-bg: rgba(40, 40, 40, 0.55);
-  --zen-glass-border: rgba(131, 165, 152, 0.35);
-  --zen-accent-color: #83a598;
-  --zen-border-radius: 14px;
+    --zen-main-browser-background: transparent !important;
+    --zen-main-browser-background-toolbar: transparent !important;
+    --zen-themed-toolbar-bg: transparent !important;
+    --zen-themed-toolbar-bg-transparent: transparent !important;
+    --zen-primary-color: transparent !important;
+    --lwt-accent-color: transparent !important;
+    --toolbar-bgcolor: transparent !important;
+    --zen-compact-mode-transition-duration: 0.28s !important;
 }
 
-/* Glassmorphism sidebar & tab strip container */
-#sidebar-box,
-#tabbrowser-tabs,
-.zen-sidebar-panel,
-#navigator-toolbox {
-  background-color: var(--zen-dark-bg) !important;
-  backdrop-filter: blur(16px) saturate(140%) !important;
-  border-radius: var(--zen-border-radius) !important;
-  border: 1px solid var(--zen-glass-border) !important;
+:root,
+#main-window,
+#browser,
+#zen-main-app-wrapper,
+#zen-appcontent-wrapper,
+#zen-tabbox-wrapper,
+#navigator-toolbox,
+#navigator-toolbox-background,
+#nav-bar,
+#titlebar,
+#TabsToolbar,
+#zen-appcontent-navbar-wrapper,
+#zen-appcontent-navbar-container,
+#zen-sidebar-top-buttons,
+#zen-sidebar-web-panel-wrapper {
+    background-color: transparent !important;
+    background: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
 }
 
-/* Floating rounded URL bar */
-#urlbar-background {
-  background-color: var(--zen-glass-bg) !important;
-  backdrop-filter: blur(12px) !important;
-  border-radius: 20px !important;
-  border: 1px solid var(--zen-glass-border) !important;
+/* Silky smooth hide/show animation for BOTH top bar and left sidebar in Compact Mode */
+#navigator-toolbox,
+#zen-appcontent-navbar-wrapper,
+#zen-appcontent-navbar-container {
+    transition:
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease,
+        margin 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        min-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        min-height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
-/* Tab buttons styling */
-.tabbrowser-tab .tab-stack {
-  border-radius: 10px !important;
-  transition: all 0.2s ease-in-out !important;
+/* Remove default splitters, borders and status boxes */
+#zen-sidebar-splitter,
+#appcontent-splitter {
+    display: none !important;
+    width: 0 !important;
+    visibility: collapse !important;
 }
 
-.tabbrowser-tab[selected="true"] .tab-stack {
-  background-color: rgba(131, 165, 152, 0.25) !important;
-  border: 1px solid var(--zen-accent-color) !important;
+#statuspanel,
+#browser-bottombox {
+    display: none !important;
+    visibility: collapse !important;
 }
 
-/* Remove default harsh borders */
-#navigator-toolbox {
-  border-bottom: none !important;
+/* Web Content Container (Keeps light & dark sites rendering normally) */
+#appcontent,
+#tabbrowser-tabpanels,
+.browserSidebarContainer,
+#content-deck,
+#tabbrowser-deck {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Rounded frame for web content area */
+#appcontent {
+    border-radius: 6px !important;
 }

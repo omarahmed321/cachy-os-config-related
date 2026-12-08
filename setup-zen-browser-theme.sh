@@ -65,20 +65,53 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
  * Zen Browser - Glassy UI Chrome & Clean Web Content Viewport
  */
 
-/* Window & Topbar Shell Transparency (Glassy Chrome UI) */
+/* Window, Topbar & Sidebar Shell Transparency (Unified Glass — No Navy/Dark Tint) */
+:root {
+    --zen-main-browser-background: transparent !important;
+    --zen-main-browser-background-toolbar: transparent !important;
+    --zen-themed-toolbar-bg: transparent !important;
+    --zen-themed-toolbar-bg-transparent: transparent !important;
+    --zen-primary-color: transparent !important;
+    --lwt-accent-color: transparent !important;
+    --toolbar-bgcolor: transparent !important;
+    --zen-compact-mode-transition-duration: 0.28s !important;
+}
+
 :root,
 #main-window,
+#browser,
+#zen-main-app-wrapper,
+#zen-appcontent-wrapper,
+#zen-tabbox-wrapper,
 #navigator-toolbox,
+#navigator-toolbox-background,
 #nav-bar,
 #titlebar,
 #TabsToolbar,
+#zen-appcontent-navbar-wrapper,
 #zen-appcontent-navbar-container,
-#zen-sidebar-top-buttons {
+#zen-sidebar-top-buttons,
+#zen-sidebar-web-panel-wrapper {
     background-color: transparent !important;
     background: transparent !important;
+    background-image: none !important;
     border: none !important;
     box-shadow: none !important;
     outline: none !important;
+}
+
+/* Silky smooth hide/show animation for BOTH top bar and left sidebar in Compact Mode */
+#navigator-toolbox,
+#zen-appcontent-navbar-wrapper,
+#zen-appcontent-navbar-container {
+    transition:
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease,
+        margin 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        min-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        min-height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 /* Remove default splitters, borders and status boxes */
@@ -146,10 +179,12 @@ user_pref("browser.tabs.allow_transparent_browser", false);
 user_pref("widget.transparent-windows", true);
 user_pref("zen.widget.linux.transparency", true);
 
-// Enable Compact Mode
+// Enable Compact Mode (hide BOTH top toolbar AND left sidebar together smoothly)
 user_pref("zen.view.compact.enable-at-startup", true);
 user_pref("zen.view.compact.toolbar-flash-popup", false);
 user_pref("zen.view.compact.hide-toolbar", true);
+user_pref("zen.view.compact.hide-tabbar", true);
+user_pref("zen.view.compact.animate-sidebar", true);
 
 // Disable the hover-to-reveal sidebar and toolbar in compact mode
 user_pref("zen.view.compact.show-sidebar-and-toolbar-on-hover", false);
