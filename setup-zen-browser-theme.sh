@@ -65,19 +65,36 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
  * Zen Browser - Glassy UI Chrome & Clean Web Content Viewport
  */
 
-/* Window, Topbar & Sidebar Shell Transparency (Unified Glass — No Navy/Dark Tint) */
+/* Window, Topbar & Sidebar Shell — Seamless Neutral Dark Charcoal (#141619) */
 :root {
-    --zen-main-browser-background: transparent !important;
-    --zen-main-browser-background-toolbar: transparent !important;
-    --zen-themed-toolbar-bg: transparent !important;
-    --zen-themed-toolbar-bg-transparent: transparent !important;
-    --zen-primary-color: transparent !important;
-    --lwt-accent-color: transparent !important;
-    --toolbar-bgcolor: transparent !important;
+    --zen-main-browser-background: #141619 !important;
+    --zen-main-browser-background-toolbar: #141619 !important;
+    --zen-themed-toolbar-bg: #141619 !important;
+    --zen-themed-toolbar-bg-transparent: #141619 !important;
+    --zen-primary-color: #141619 !important;
+    --zen-colors-primary: #141619 !important;
+    --zen-colors-secondary: #1b1e22 !important;
+    --zen-colors-tertiary: #141619 !important;
+    --lwt-accent-color: #141619 !important;
+    --toolbar-bgcolor: #141619 !important;
+    --toolbox-bgcolor: #141619 !important;
+    --toolbox-bgcolor-inactive: #141619 !important;
     --zen-compact-mode-transition-duration: 0.28s !important;
 }
 
+/* Kill Zen's built-in navy/purple workspace gradient layers */
+#zen-main-app-wrapper::before,
+#zen-main-app-wrapper::after,
+#zen-browser-background,
+.zen-browser-generic-background {
+    background: #141619 !important;
+    background-color: #141619 !important;
+    background-image: none !important;
+    opacity: 1 !important;
+}
+
 :root,
+body,
 #main-window,
 #browser,
 #zen-main-app-wrapper,
@@ -92,8 +109,8 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
 #zen-appcontent-navbar-container,
 #zen-sidebar-top-buttons,
 #zen-sidebar-web-panel-wrapper {
-    background-color: transparent !important;
-    background: transparent !important;
+    background-color: #141619 !important;
+    background: #141619 !important;
     background-image: none !important;
     border: none !important;
     box-shadow: none !important;
