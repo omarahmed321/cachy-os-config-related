@@ -217,6 +217,11 @@ user_pref("font.size.fixed.x-western", 15);
 user_pref("font.minimum-size.x-western", 13);
 ZENUSERJS
 
+        # Bind Ctrl+S to Toggle Compact Mode (hiding/showing both bars together)
+        cat << 'ZENKEYS' > "$profile/customKeys.json"
+{"key_openAddons":{"modifiers":"accel,shift","key":"A"},"key_savePage":{},"zen-compact-mode-toggle":{"modifiers":"accel","key":"S"},"zen-workspace-switch-10":{},"zen-workspace-switch-9":{},"zen-workspace-switch-8":{},"zen-workspace-switch-7":{},"zen-workspace-switch-6":{},"zen-workspace-switch-5":{},"zen-workspace-switch-4":{},"zen-workspace-switch-3":{},"zen-workspace-switch-2":{},"zen-workspace-switch-1":{}}
+ZENKEYS
+
         # Also force legacy stylesheets option in prefs.js if it exists
         PREFS_FILE="$profile/prefs.js"
         if [ -f "$PREFS_FILE" ]; then
