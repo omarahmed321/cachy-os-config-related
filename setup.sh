@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+#===============================================================================
+#   CachyOS + Hyprland All-In-One Setup & Control Center (setup.sh)
+#   Dynamic across any Arch/CachyOS machine (AMD / Intel / NVIDIA, any monitor)
+#   Repo: https://github.com/omarahmed321/cachy-os-config-related
+#===============================================================================
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+GREEN='\033[0;32m'
+CYAN='\033[0;36m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+MAGENTA='\033[0;35m'
+RED='\033[0;31m'
+BOLD='\033[1m'
+DIM='\033[2m'
+NC='\033[0m'
+
+# Detect hardware dynamically
+detect_env() {
+    GPU_VENDOR="Unknown"
+    if command -v lspci >/dev/null 2>&1; then
+        if lspci | grep -qiE "VGA.*NVIDIA|3D.*NVIDIA"; then
+            GPU_VENDOR="NVIDIA"
+        elif lspci | grep -qiE "VGA.*AMD|VGA.*ATI|3D.*AMD"; then
+            GPU_VENDOR="AMD"
+        elif lspci | grep -qiE "VGA.*Intel|3D.*Intel"; then
+            GPU_VENDOR="Intel"
+        fi
+    fi
+    IS_HYPRLAND="no"
+    [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && IS_HYPRLAND="yes"
+}
+
+run_waybar() {
+    echo -e "\n${CYAN}${BOLD}[+] Applying Translucent Waybar (Real App Icons + Sleek Pills)...${NC}"
+    bash "$SCRIPT_DIR/setup-waybar-custom.sh"
+}
+
+run_dunst() {
+    echo -e "\n${CYAN}${BOLD}[+] Applying Borderless Frosted Glass Notifications (Dunst + Wallbash)...${NC}"
+    python3 "$SCRIPT_DIR/setup-notifications-theme.py" --auto
+    if [ -f "$HOME/.config/dunst/dunst.conf" ] && [ -f "$HOME/.config/dunst/wallbash.conf" ]; then
+        envsubst < "$HOME/.config/dunst/dunst.conf" > "$HOME/.config/dunst/dunstrc"
+        envsubst < "$HOME/.config/dunst/wallbash.conf" >> "$HOME/.config/dunst/dunstrc"
+        pkill dunst 2>/dev/null || true
+        sleep 0.2
+        if [ "$IS_HYPRLAND" = "yes" ]; then
+            hyprctl dispatch exec "dunst" >/dev/null 2>&1 || true
+        else
+            nohup dunst >/dev/null 2>&1 &
+        fi
+    fi
+    echo -e "${GREEN}[OK] Notifications configured.${NC}"
+}
+
+run_animations() {
+    echo -e "\n${CYAN}${BOLD}[+] Applying Smooth Hyprland Animations (Silky Workspace Slide)...${NC}"
+    bash "$SCRIPT_DIR/setup-animations.sh"
+    if [ -f "$HOME/.config/hypr/userprefs.conf" ]; then
+        sed -i 's/bezier = silky, .*/bezier = silky, 0.16, 1, 0.3, 1/' "$HOME/.config/hypr/userprefs.conf" || true
+        sed -i 's/animation = workspaces, 1, [0-9.]*, silky, slide/animation = workspaces, 1, 4.2, silky, slide/' "$HOME/.config/hypr/userprefs.conf" || true
+    fi
+    [ "$IS_HYPRLAND" = "yes" ] && hyprctl reload >/dev/null 2>&1 || true
+    echo -e "${GREEN}[OK] Smooth animations applied.${NC}"
+}
+
+run_fast_boot() {
+    echo -e "\n${CYAN}${BOLD}[+] Applying Fast Boot, Fast Shutdown & Anti-Stutter (${GPU_VENDOR})...${NC}"
+    bash "$SCRIPT_DIR/setup-fast-boot-shutdown.sh"
+}
+
+run_keyboard_clipboard() {
+    echo -e "\n${CYAN}${BOLD}[+] Configuring Arabic Keyboard & Clipboard...${NC}"
+    [ -f "$SCRIPT_DIR/setup_arabic_keyboard.sh" ] && bash "$SCRIPT_DIR/setup_arabic_keyboard.sh"
+    [ -f "$SCRIPT_DIR/setup_clipboard.sh" ] && bash "$SCRIPT_DIR/setup_clipboard.sh"
+}
+
+run_zen_theme() {
+    echo -e "\n${CYAN}${BOLD}[+] Applying Zen Browser Theme...${NC}"
+    [ -f "$SCRIPT_DIR/setup-zen-browser-theme.sh" ] && bash "$SCRIPT_DIR/setup-zen-browser-theme.sh"
+}
+
+run_task_manager() {
+    echo -e "\n${CYAN}${BOLD}[+] Setting up Task Manager CLI & GUI...${NC}"
+    [ -f "$SCRIPT_DIR/setup-task-manager.sh" ] && bash "$SCRIPT_DIR/setup-task-manager.sh"
+}
+
+run_display_tools() {
+    echo -e "\n${CYAN}${BOLD}Display & Screen Tools:${NC}"
+    echo -e "  1) Hyprland Display Settings GUI"
+    echo -e "  2) Monitor Layout GUI"
+    echo -e "  3) Nightlight GUI"
+    echo -e "  4) SDDM Screen Config"
+    echo -e "  0) Back"
+    read -rp "Choose: " sub
+    case "${sub:-0}" in
+        1) python3 "$SCRIPT_DIR/hypr-display-settings.py" & ;;
+        2) python3 "$SCRIPT_DIR/monitor-layout-gui.py" & ;;
+        3) python3 "$SCRIPT_DIR/nightlight-gui.py" & ;;
+        4) bash "$SCRIPT_DIR/setup-sddm-screen.sh" ;;
+        *) ;;
+    esac
+}
+
+run_fav_preset() {
+    echo -e "\n${CYAN}${BOLD}[+] Applying Omar's Favorite Preset...${NC}"
+    run_waybar
+    run_dunst
+    run_animations
+    if [ -f "$SCRIPT_DIR/background-for-me.jpg" ] && command -v swwwallpaper.sh >/dev/null 2>&1; then
+        swwwallpaper.sh -s "$SCRIPT_DIR/background-for-me.jpg" >/dev/null 2>&1 || true
+    fi
+    echo -e "${GREEN}${BOLD}[OK] Favorite preset applied!${NC}"
+}
+
+run_full_restore() {
+    echo -e "\n${YELLOW}${BOLD}[!] Running Full System Restore (restore_my_setup.sh)...${NC}"
+    bash "$SCRIPT_DIR/restore_my_setup.sh"
+}
+
+run_core_pack() {
+    run_waybar
+    run_dunst
+    run_animations
+    run_fast_boot
+    echo -e "\n${GREEN}${BOLD}[OK] All Core Visual & Speed optimizations applied!${NC}"
+}
+
+dispatch_choice() {
+    case "$1" in
+        1) run_waybar ;;
+        2) run_dunst ;;
+        3) run_animations ;;
+        4) run_fast_boot ;;
+        5) run_keyboard_clipboard ;;
+        6) run_zen_theme ;;
+        7) run_task_manager ;;
+        8) run_display_tools ;;
+        9) run_fav_preset ;;
+        10) run_full_restore ;;
+        a|A) run_core_pack ;;
+        q|Q|0) exit 0 ;;
+        *) echo -e "${RED}Invalid option: $1${NC}" ;;
+    esac
+}
+
+show_menu() {
+    clear
+    echo -e "${CYAN}${BOLD}╔══════════════════════════════════════════════════════════════╗${NC}"
+    echo -e "${CYAN}${BOLD}║        CachyOS + Hyprland All-In-One Setup Center            ║${NC}"
+    echo -e "${CYAN}${BOLD}╚══════════════════════════════════════════════════════════════╝${NC}"
+    echo -e "${DIM}  User: $USER  |  GPU: $GPU_VENDOR  |  Hyprland Active: $IS_HYPRLAND${NC}\n"
+
+    echo -e "  ${GREEN}${BOLD}1)${NC}  🎨 Waybar Setup          ${DIM}(Real app icons + sleek workspace pills)${NC}"
+    echo -e "  ${GREEN}${BOLD}2)${NC}  🔔 Dunst Notifications   ${DIM}(Borderless frosted glass + Wallbash sync)${NC}"
+    echo -e "  ${GREEN}${BOLD}3)${NC}  ✨ Smooth Animations     ${DIM}(Silky workspace slide + crisp transitions)${NC}"
+    echo -e "  ${GREEN}${BOLD}4)${NC}  ⚡ Fast Boot & Shutdown  ${DIM}(3s timeouts + dynamic GPU anti-stutter)${NC}"
+    echo -e "  ${CYAN}${BOLD}5)${NC}  ⌨️  Arabic KB & Clipboard ${DIM}(US/AR layout + cliphist setup)${NC}"
+    echo -e "  ${CYAN}${BOLD}6)${NC}  🌐 Zen Browser Theme     ${DIM}(Frameless glass browser styling)${NC}"
+    echo -e "  ${CYAN}${BOLD}7)${NC}  ✅ Task Manager          ${DIM}(CLI todo/doing/donetask + GUI)${NC}"
+    echo -e "  ${CYAN}${BOLD}8)${NC}  🖥️  Display & Nightlight  ${DIM}(Monitor layout, nightlight, SDDM)${NC}"
+    echo -e "  ${MAGENTA}${BOLD}9)${NC}  ⭐ Omar's Favorite Pack  ${DIM}(Waybar + Dunst + Animations + Wallpaper)${NC}"
+    echo -e "  ${YELLOW}${BOLD}10)${NC} 🚀 Full System Restore   ${DIM}(Complete fresh-machine restore_my_setup.sh)${NC}"
+    echo ""
+    echo -e "  ${GREEN}${BOLD}a)${NC}  🔥 Apply Core Pack       ${DIM}(Runs 1 + 2 + 3 + 4 automatically)${NC}"
+    echo -e "  ${RED}${BOLD}q)${NC}  ❌ Quit"
+    echo ""
+    echo -e "${DIM}  Tip: You can pick multiple options separated by spaces (e.g. 1 2 3)${NC}"
+}
+
+detect_env
+
+# Direct CLI mode (non-interactive)
+if [ $# -gt 0 ]; then
+    for arg in "$@"; do
+        case "$arg" in
+            --waybar)     run_waybar ;;
+            --dunst)      run_dunst ;;
+            --animations) run_animations ;;
+            --fast-boot)  run_fast_boot ;;
+            --fav)        run_fav_preset ;;
+            --all|--core) run_core_pack ;;
+            --restore)    run_full_restore ;;
+            -h|--help)
+                echo "Usage: ./setup.sh [--waybar] [--dunst] [--animations] [--fast-boot] [--fav] [--all] [--restore]"
+                exit 0
+                ;;
+            *)
+                echo -e "${RED}Unknown flag: $arg${NC}"
+                exit 1
+                ;;
+        esac
+    done
+    exit 0
+fi
+
+# Interactive Menu Loop
+while true; do
+    show_menu
+    read -rp "Select option(s): " choices
+    [ -z "${choices:-}" ] && continue
+    for c in $choices; do
+        dispatch_choice "$c"
+    done
+    echo ""
+    read -rp "Press Enter to return to menu..." _
+done
