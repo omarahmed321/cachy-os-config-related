@@ -160,7 +160,7 @@ show_menu() {
     echo -e "  ${GREEN}${BOLD}3)${NC}  ✨ Smooth Animations     ${DIM}(Silky workspace slide + crisp transitions)${NC}"
     echo -e "  ${GREEN}${BOLD}4)${NC}  ⚡ Fast Boot & Shutdown  ${DIM}(3s timeouts + dynamic GPU anti-stutter)${NC}"
     echo -e "  ${CYAN}${BOLD}5)${NC}  ⌨️  Arabic KB & Clipboard ${DIM}(US/AR layout + cliphist setup)${NC}"
-    echo -e "  ${CYAN}${BOLD}6)${NC}  🌐 Zen Browser Theme     ${DIM}(Frameless glass browser styling)${NC}"
+    echo -e "  ${CYAN}${BOLD}6)${NC}  🌐 Zen Browser Setup     ${DIM}(Charcoal theme + about:config + unsynced windows)${NC}"
     echo -e "  ${CYAN}${BOLD}7)${NC}  ✅ Task Manager          ${DIM}(CLI todo/doing/donetask + GUI)${NC}"
     echo -e "  ${CYAN}${BOLD}8)${NC}  🖥️  Display & Nightlight  ${DIM}(Monitor layout, nightlight, SDDM)${NC}"
     echo -e "  ${MAGENTA}${BOLD}9)${NC}  ⭐ Omar's Favorite Pack  ${DIM}(Waybar + Dunst + Animations + Wallpaper)${NC}"
@@ -182,11 +182,12 @@ if [ $# -gt 0 ]; then
             --dunst)      run_dunst ;;
             --animations) run_animations ;;
             --fast-boot)  run_fast_boot ;;
+            --zen)        run_zen_theme ;;
             --fav)        run_fav_preset ;;
             --all|--core) run_core_pack ;;
             --restore)    run_full_restore ;;
             -h|--help)
-                echo "Usage: ./setup.sh [--waybar] [--dunst] [--animations] [--fast-boot] [--fav] [--all] [--restore]"
+                echo "Usage: ./setup.sh [--waybar] [--dunst] [--animations] [--fast-boot] [--zen] [--fav] [--all] [--restore]"
                 exit 0
                 ;;
             *)

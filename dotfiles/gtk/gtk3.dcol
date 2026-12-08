@@ -227,8 +227,8 @@ textview text selection:focus,
 textview text selection,
 widget.view:selected,
 .view:selected {
-  color: <wallbash_txt4_rgba(0.87)>;
-  background-color: #<wallbash_4xa8>;
+  color: #<wallbash_4xa9>;
+  background-color: #<wallbash_4xa2>;
 }
 
 .linked:not(.vertical) > button,
@@ -333,7 +333,7 @@ widget.view:selected,
 }
 
 .gtkstyle-fallback:selected {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -1599,7 +1599,7 @@ actionbar
   > button:checked:not(.suggested-action):not(.destructive-action),
 button:checked {
   box-shadow: none;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -2308,7 +2308,7 @@ button.osd {
   min-width: 24px;
   min-width: 24px;
   padding: 12px 16px;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -2337,7 +2337,7 @@ button.osd:disabled {
 }
 
 button.suggested-action {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
   box-shadow: none;
 }
@@ -3014,7 +3014,7 @@ headerbar
 .titlebar
   stackswitcher.linked:not(.vertical)
   > button.text-button:not(.suggested-action):not(.destructive-action):checked {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: #<wallbash_pry1>;
 }
 
@@ -3031,8 +3031,8 @@ headerbar
     color 75ms cubic-bezier(0, 0, 0.2, 1);
   animation: ripple-on-headerbar 225ms cubic-bezier(0, 0, 0.2, 1);
   box-shadow: inset 0 1px <wallbash_4xa9_rgba(0)>;
-  background-color: #<wallbash_4xa8>;
-  color: <wallbash_txt4_rgba(0.87)>;
+  background-color: #<wallbash_4xa2>;
+  color: #<wallbash_4xa9>;
 }
 
 .titlebar.selection-mode:backdrop {
@@ -3040,7 +3040,7 @@ headerbar
 }
 
 .titlebar.selection-mode .subtitle:link {
-  color: <wallbash_txt4_rgba(0.87)>;
+  color: #<wallbash_4xa9>;
 }
 
 .titlebar.selection-mode
@@ -3051,7 +3051,7 @@ headerbar
       transparent 0%
     )
     0 0 0/0 0 0px;
-  color: <wallbash_txt4_rgba(0.87)>;
+  color: #<wallbash_4xa9>;
 }
 
 .titlebar.selection-mode
@@ -3067,7 +3067,7 @@ headerbar
       transparent 0%
     )
     0 0 2/0 0 2px;
-  color: <wallbash_txt4_rgba(0.87)>;
+  color: #<wallbash_4xa9>;
 }
 
 .titlebar.selection-mode
@@ -3110,7 +3110,7 @@ headerbar
 
 .titlebar .selection-mode {
   box-shadow: inset 0 1px <wallbash_4xa9_rgba(0)>;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
 }
 
 .tiled .titlebar,
@@ -3407,7 +3407,7 @@ treeview.view.expander:disabled {
 treeview.view.progressbar {
   border: none;
   box-shadow: none;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   background-image: none;
   border-radius: 9999px;
   color: <wallbash_txt4_rgba(0.87)>;
@@ -3460,7 +3460,7 @@ treeview.view header.button.dnd {
 }
 
 treeview.view acceleditor > label {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
 }
 
 /*********
@@ -4103,7 +4103,7 @@ switch {
 }
 
 switch:checked {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   border-color: #<wallbash_4xa8>;
 }
 
@@ -4907,7 +4907,7 @@ progressbar trough {
 
 progressbar progress {
   border-radius: 6px;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
 }
 
 progressbar.osd {
@@ -4921,7 +4921,7 @@ progressbar.osd trough {
 }
 
 progressbar.osd progress {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
 }
 
 progressbar trough.empty progress {
@@ -4965,7 +4965,7 @@ levelbar block.low {
 
 levelbar block.high,
 levelbar block:not(.empty) {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
 }
 
 levelbar block.full {
@@ -5499,7 +5499,7 @@ stacksidebar.sidebar row {
 }
 
 stacksidebar.sidebar row:selected {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
   font-weight: 500;
 }
@@ -5555,7 +5555,7 @@ placessidebar.sidebar row > revealer {
 }
 
 placessidebar.sidebar row:selected {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   font-weight: 500;
 }
 
@@ -5708,7 +5708,7 @@ infobar.action > revealer > box,
 infobar.action:backdrop > revealer > box,
 infobar.question > revealer > box,
 infobar.question:backdrop > revealer > box {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
   border-radius: 12px 12px 0 0;
 }
@@ -6196,7 +6196,7 @@ stackswitcher.linked:not(.vertical)
 
 stackswitcher.linked:not(.vertical)
   > button:not(.suggested-action):not(.destructive-action):checked {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -6501,7 +6501,7 @@ popover.emoji-completion .emoji:hover {
   margin: 6px;
   border-style: none;
   border-radius: 6px;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -6655,7 +6655,7 @@ popover.emoji-completion .emoji:hover {
 }
 
 .disk-space-display.used {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: #<wallbash_4xa8>;
 }
 
@@ -8248,7 +8248,7 @@ window.background
 }
 
 .polari-room-list .sidebar > row.activatable:selected {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -8615,7 +8615,7 @@ GdMainIconView.content-view {
   border-radius: 9999px;
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
   font-weight: bold;
 }
@@ -9144,7 +9144,7 @@ window#GearyMainWindow.background.csd
   scrolledwindow
   treeview.view:active {
   border-radius: 6px;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -9525,7 +9525,7 @@ window.background.chromium textview.view {
 }
 
 window.background.chromium treeview.view.cell:selected:focus {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -9554,7 +9554,7 @@ tooltip.background.chromium {
 }
 
 #MozillaGtkWidget > widget text:selected {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
   color: <wallbash_txt4_rgba(0.87)>;
 }
 
@@ -10053,7 +10053,7 @@ PanelApplet.wnck-applet .wnck-pager:active {
 }
 
 PanelApplet.wnck-applet .wnck-pager:selected {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
 }
 
 .mate-panel-menu-bar.horizontal #clock-applet-button label {
@@ -10401,7 +10401,7 @@ MsdOsdWindow.background.osd .trough {
 
 MsdOsdWindow.background.osd .progressbar {
   border-radius: 0;
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
 }
 
 /******************
@@ -11269,7 +11269,7 @@ wnck-pager:active {
 }
 
 wnck-pager:selected {
-  background-color: #<wallbash_4xa8>;
+  background-color: #<wallbash_4xa2>;
 }
 
 XfdesktopIconView.view {

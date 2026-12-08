@@ -148,8 +148,12 @@ body,
     border-radius: 6px !important;
 }
 
-/* Calm dark-green selection in URL bar & UI (no bright neon highlight) */
-::selection {
+/* Calm dark-green selection in URL bar & all UI inputs (no bright neon highlight) */
+::selection,
+#urlbar-input::selection,
+#urlbar input::selection,
+input::selection,
+textarea::selection {
     background-color: #426B3A !important;
     color: #D5FFCC !important;
 }
@@ -221,9 +225,18 @@ user_pref("zen.urlbar.replace-newtab", false);
 user_pref("browser.sessionstore.resume_session_once", false);
 user_pref("browser.sessionstore.resume_from_crash", false);
 
+// Window sync & memory management (prefer independent unsynced windows + auto-unload idle tabs)
+user_pref("zen.window-sync.enabled", false);
+user_pref("zen.window-sync.prefer-unsynced-windows", true);
+user_pref("browser.tabs.unloadOnLowMemory", true);
+user_pref("browser.tabs.unloadOnLowMemory.min_inactive_time", 300000);
+user_pref("zen.glance.activation-modifiers", "alt");
+
 // Calm dark-green text selection (instead of bright neon green)
 user_pref("ui.highlight", "#426B3A");
 user_pref("ui.highlighttext", "#D5FFCC");
+user_pref("ui.textSelectBackground", "#426B3A");
+user_pref("ui.textSelectForeground", "#D5FFCC");
 
 // Font optimizations
 user_pref("font.size.variable.x-western", 18);

@@ -85,8 +85,12 @@ body,
     border-radius: 6px !important;
 }
 
-/* Calm dark-green selection in URL bar & UI (no bright neon highlight) */
-::selection {
+/* Calm dark-green selection in URL bar & all UI inputs (no bright neon highlight) */
+::selection,
+#urlbar-input::selection,
+#urlbar input::selection,
+input::selection,
+textarea::selection {
     background-color: #426B3A !important;
     color: #D5FFCC !important;
 }
