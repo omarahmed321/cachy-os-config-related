@@ -2470,6 +2470,12 @@ if [ -f "$SCRIPT_DIR/setup-animations.sh" ]; then
     bash "$SCRIPT_DIR/setup-animations.sh" || true
 fi
 
+# Apply Omar's borderless frosted glass Dunst notifications (Wallbash synced)
+if [ -f "$SCRIPT_DIR/setup-notifications-theme.py" ]; then
+    echo -e "${CYAN}Applying borderless frosted glass Dunst notifications...${NC}"
+    python3 "$SCRIPT_DIR/setup-notifications-theme.py" --auto || true
+fi
+
 # Deploy Bibata-Modern-Ice cursor theme locally (passwordless and robust)
 if [ ! -d "$HOME/.icons/Bibata-Modern-Ice" ]; then
     echo -e "${CYAN}Installing Bibata-Modern-Ice cursor theme locally...${NC}"
@@ -3009,7 +3015,7 @@ windowrule = float 1, match:class ^(xdg-desktop-portal-gtk)$
 layerrule = blur 1, match:namespace rofi
 layerrule = ignore_alpha 1, match:namespace rofi
 layerrule = blur 1, match:namespace notifications
-layerrule = ignore_alpha 1, match:namespace notifications
+layerrule = ignore_alpha 0.2, match:namespace notifications
 layerrule = blur 1, match:namespace swaync-notification-window
 layerrule = ignore_alpha 1, match:namespace swaync-notification-window
 layerrule = blur 1, match:namespace swaync-control-center
@@ -4217,24 +4223,13 @@ cat << 'EOF' > "$HOME/.config/waybar/config.jsonc"
         "disable-scroll": false,
         "on-scroll-up": "hyprctl dispatch workspace -1",
         "on-scroll-down": "hyprctl dispatch workspace +1",
-        "format": "{name} {windows}",
-        "format-window-separator": " ",
-        "window-rewrite-default": "",
-        "window-rewrite": {
-            "class<kitty>": "",
-            "class<firefox>": "",
-            "class<chromium>": "",
-            "class<google-chrome>": "",
-            "class<dolphin>": "󰉋",
-            "class<thunar>": "󰉋",
-            "class<vs-code-oss>": "󰨞",
-            "class<code-oss>": "󰨞",
-            "class<vscode>": "󰨞",
-            "class<discord>": "󰙯",
-            "class<spotify>": "",
-            "class<steam>": "",
-            "class<vlc>": "󰕼",
-            "class<mpv>": "󰕼"
+        "format": "{name}{windows}",
+        "workspace-taskbar": {
+            "enable": true,
+            "format": "{icon}",
+            "icon-size": 13,
+            "max-icons": 3,
+            "update-active-window": false
         },
         "persistent-workspaces": {
             "1": [],
@@ -4426,26 +4421,24 @@ tooltip {
 #workspaces button {
     box-shadow: none;
 	text-shadow: none;
-    padding: 0px;
-    border-radius: 10px;
-    margin-top: 3px;
-    margin-bottom: 3px;
-    margin-left: 1px;
-    padding-left: 6px;
-    padding-right: 6px;
-    margin-right: 1px;
+    padding: 0px 6px;
+    border-radius: 12px;
+    margin: 4px 2px;
     color: @main-fg;
     animation: ws_normal 20s ease-in-out 1;
+}
+
+#workspaces button.empty {
+    opacity: 0.35;
 }
 
 #workspaces button.active {
     background: @wb-act-bg;
     color: @wb-act-fg;
-    border-radius: 10px;
-    margin-left: 3px;
-    padding-left: 10px;
-    padding-right: 10px;
-    margin-right: 3px;
+    opacity: 1;
+    border-radius: 12px;
+    margin: 4px 3px;
+    padding: 0px 8px;
     animation: ws_active 20s ease-in-out 1;
     transition: all 0.4s cubic-bezier(.55,-0.68,.48,1.682);
 }
@@ -4456,6 +4449,18 @@ tooltip {
     border-radius: 10px;
     animation: ws_hover 20s ease-in-out 1;
     transition: all 0.3s cubic-bezier(.55,-0.68,.48,1.682);
+}
+
+#workspaces .taskbar-window,
+#workspaces button.taskbar-window,
+#workspaces button.taskbar-window.active,
+#workspaces button.taskbar-window:hover {
+    background: transparent;
+    padding: 0px 2px;
+    margin: 0px 0px 0px 4px;
+    border-radius: 0px;
+    animation: none;
+    transition: none;
 }
 
 #taskbar button {
@@ -4648,24 +4653,13 @@ cat << 'EOF' > "$HOME/.config/waybar/modules/workspaces.jsonc"
         "disable-scroll": false,
         "on-scroll-up": "hyprctl dispatch workspace -1",
         "on-scroll-down": "hyprctl dispatch workspace +1",
-        "format": "{name}",
-        "format-window-separator": " ",
-        "window-rewrite-default": "",
-        "window-rewrite": {
-            "class<kitty>": "",
-            "class<firefox>": "",
-            "class<chromium>": "",
-            "class<google-chrome>": "",
-            "class<dolphin>": "󰉋",
-            "class<thunar>": "󰉋",
-            "class<vs-code-oss>": "󰨞",
-            "class<code-oss>": "󰨞",
-            "class<vscode>": "󰨞",
-            "class<discord>": "󰙯",
-            "class<spotify>": "",
-            "class<steam>": "",
-            "class<vlc>": "󰕼",
-            "class<mpv>": "󰕼"
+        "format": "{name}{windows}",
+        "workspace-taskbar": {
+            "enable": true,
+            "format": "{icon}",
+            "icon-size": 13,
+            "max-icons": 3,
+            "update-active-window": false
         },
         "persistent-workspaces": {
             "1": [],
@@ -5663,6 +5657,12 @@ if [ -f "$SCRIPT_DIR/setup-animations.sh" ]; then
     bash "$SCRIPT_DIR/setup-animations.sh" || true
 fi
 
+# Apply Omar's borderless frosted glass Dunst notifications (Wallbash synced)
+if [ -f "$SCRIPT_DIR/setup-notifications-theme.py" ]; then
+    echo -e "${CYAN}Applying borderless frosted glass Dunst notifications...${NC}"
+    python3 "$SCRIPT_DIR/setup-notifications-theme.py" --auto || true
+fi
+
 # Ensure default wallpaper is set to 'background_for_me.jpg' and cache is fully generated
 if [ -f "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg" ]; then
     echo -e "${CYAN}Setting default wallpaper to 'background_for_me.jpg'...${NC}"
@@ -6330,7 +6330,7 @@ echo -e "  ${GREEN}cachy_tools_menu.sh${NC}          : Launch interactive CLI / 
 
 echo -e "\n${MAGENTA}${BOLD}Appearance & Theme:${NC}"
 echo -e "  ${YELLOW}omar-fav-setup.sh${NC}            : Apply Glassmorphism Waybar & wallpaper"
-echo -e "  ${YELLOW}setup-waybar-glassmorphism.sh${NC}: Configure 3-island floating Waybar"
+echo -e "  ${YELLOW}setup-waybar-custom.sh${NC}       : Apply custom translucent Waybar with real app icons"
 echo -e "  ${YELLOW}setup-notifications-theme.py${NC} : Customize Dunst notification popups"
 echo -e "  ${YELLOW}setup-zen-mode.sh${NC}            : Toggle minimal Zen Mode (hide Waybar, zero gaps)"
 
@@ -6379,7 +6379,7 @@ fi
 # Deploy all unified repo scripts to user bin
 if [ -d "$SCRIPT_DIR" ]; then
     mkdir -p "$HOME/.local/share/bin"
-    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-glassmorphism.sh setup-waybar-custom.sh setup-animations.sh setup-fast-boot-shutdown.sh prayer_times.py hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
+    for tool in cachy_tools_menu.sh omar-fav-setup.sh setup-wordpress-local.sh fix-polkit-localwp.sh setup-waybar-custom.sh setup-animations.sh setup-fast-boot-shutdown.sh prayer_times.py hypr-display-settings.py monitor-layout-gui.py nightlight-gui.py screenshot.sh sddm-screen-config.py setup-task-manager.sh task-manager-gui.py setup-notifications-theme.py setup-zen-browser-theme.sh setup-initial-cursor-screen.py interactive_restore.sh doing donetask todo rmtask edittask manage_tasks.py omar; do
         if [ -f "$SCRIPT_DIR/$tool" ]; then
             cp "$SCRIPT_DIR/$tool" "$HOME/.local/share/bin/"
             chmod +x "$HOME/.local/share/bin/$tool"

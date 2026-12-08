@@ -11,11 +11,13 @@ else
     DOT_WAYBAR="$SCRIPT_DIR/dotfiles/waybar"
 fi
 
-mkdir -p "$HOME/.config/waybar" "$HOME/.config/hyde/wallbash/Wall-Ways" "$HOME/.local/share/bin"
+mkdir -p "$HOME/.config/waybar/modules" "$HOME/.config/hyde/wallbash/Wall-Ways" "$HOME/.local/share/bin"
 
 if [ -d "$DOT_WAYBAR" ]; then
     sed "s|/home/omar|$HOME|g" "$DOT_WAYBAR/config.jsonc" > "$HOME/.config/waybar/config.jsonc"
     cp -f "$DOT_WAYBAR/style.css" "$HOME/.config/waybar/style.css"
+    cp -f "$DOT_WAYBAR/style.css" "$HOME/.config/waybar/modules/style.css"
+    [ -f "$DOT_WAYBAR/modules/workspaces.jsonc" ] && cp -f "$DOT_WAYBAR/modules/workspaces.jsonc" "$HOME/.config/waybar/modules/workspaces.jsonc"
     [ -f "$DOT_WAYBAR/waybar.dcol" ] && cp -f "$DOT_WAYBAR/waybar.dcol" "$HOME/.config/hyde/wallbash/Wall-Ways/waybar.dcol"
 else
     echo "[ERROR] $DOT_WAYBAR not found!" >&2

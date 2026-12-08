@@ -31,12 +31,12 @@ cat << "EOF"
 EOF
 echo -e "${NC}"
 
-# 1. Apply Glassmorphism Waybar Config
-echo -e "${CYAN}[1/3] Applying Glassmorphism Waybar layout...${NC}"
-if [ -f "$SCRIPT_DIR/setup-waybar-glassmorphism.sh" ]; then
-    bash "$SCRIPT_DIR/setup-waybar-glassmorphism.sh"
-elif [ -f "$HOME/.local/share/bin/setup-waybar-glassmorphism.sh" ]; then
-    bash "$HOME/.local/share/bin/setup-waybar-glassmorphism.sh"
+# 1. Apply Custom Translucent Waybar Config
+echo -e "${CYAN}[1/3] Applying Custom Translucent Waybar layout...${NC}"
+if [ -f "$SCRIPT_DIR/setup-waybar-custom.sh" ]; then
+    bash "$SCRIPT_DIR/setup-waybar-custom.sh"
+elif [ -f "$HOME/.local/share/bin/setup-waybar-custom.sh" ]; then
+    bash "$HOME/.local/share/bin/setup-waybar-custom.sh"
 fi
 
 # 2. Apply Glassmorphism Notification Theme

@@ -36,61 +36,65 @@ def get_pywal_colors():
 py_bg, py_fg, py_accent = get_pywal_colors()
 
 THEMES = {
-    "1. 💎 Fully Transparent Glass Capsule (No Dark Background)": f"""[global]
+    "1. 💎 Borderless Frosted Glass (Wallbash Theme-Synced)": f"""[global]
     monitor = 0
     follow = mouse
-    width = (280, 420)
-    height = (70, 160)
+    width = (320, 380)
+    height = (0, 300)
     origin = top-right
-    offset = 20x55
+    offset = (16, 16)
     scale = 0
     notification_limit = 5
     progress_bar = true
     progress_bar_height = 6
     progress_bar_frame_width = 0
-    progress_bar_min_width = 150
-    progress_bar_max_width = 300
-    progress_bar_corner_radius = 8
-    icon_corner_radius = 12
+    progress_bar_min_width = 125
+    progress_bar_max_width = 250
+    progress_bar_corner_radius = 3
+    icon_corner_radius = 10
     indicate_hidden = yes
-    transparency = 0
-    separator_height = 1
-    padding = 12
-    horizontal_padding = 20
-    text_icon_padding = 12
-    frame_width = 1
-    frame_color = "{py_accent}60"
-    gap_size = 12
-    separator_color = frame
+    transparency = 10
+    separator_height = 2
+    padding = 14
+    horizontal_padding = 16
+    text_icon_padding = 14
+    frame_width = 0
+    gap_size = 8
+    separator_color = auto
     sort = yes
-    font = JetBrains Mono 10
-    corner_radius = 22
-    background = "#00000025"
-    foreground = "{py_fg}"
-    format = "<b>%s</b>\\n%b"
+    font = JetBrainsMono Nerd Font 10
+    line_height = 4
+    markup = full
+    corner_radius = 14
+    format = "<span size='80%' alpha='65%'>%a</span>\\n<b>%s</b>\\n<span alpha='90%'>%b</span>"
     alignment = left
     vertical_alignment = center
     show_age_threshold = 60
+    enable_recursive_icon_lookup = true
+    icon_theme = "Gruvbox-Plus-Dark, Tela-circle-dracula"
     icon_position = left
-    min_icon_size = 32
-    max_icon_size = 64
+    min_icon_size = 36
+    max_icon_size = 48
 
 [urgency_low]
-    background = "#00000020"
-    foreground = "{py_fg}"
-    frame_color = "{py_accent}40"
-    timeout = 5
+    background = "#11151088"
+    foreground = "#E8EFE6D9"
+    frame_color = "#11151000"
+    highlight = "{py_accent}"
+    timeout = 4
 
 [urgency_normal]
-    background = "#00000030"
-    foreground = "{py_fg}"
-    frame_color = "{py_accent}80"
+    background = "#11151099"
+    foreground = "#F0F5EEF2"
+    frame_color = "#11151000"
+    highlight = "{py_accent}"
     timeout = 5
 
 [urgency_critical]
-    background = "#fb493430"
-    foreground = "#fb4934"
-    frame_color = "#fb4934"
+    background = "#26141899"
+    foreground = "#FFD6DFEE"
+    frame_color = "#F38BA880"
+    highlight = "#F38BA8"
     timeout = 0
 """,
 
@@ -201,7 +205,7 @@ def fix_hyprland_layer_rules():
             modified = False
             for line in lines:
                 if "layerrule = ignore_alpha 1, match:namespace notifications" in line:
-                    new_lines.append("# layerrule = ignore_alpha 1, match:namespace notifications # disabled for true glass transparency\n")
+                    new_lines.append("layerrule = ignore_alpha 0.2, match:namespace notifications\n")
                     modified = True
                 else:
                     new_lines.append(line)
@@ -236,6 +240,21 @@ def apply_dunst_theme(theme_name):
         os.makedirs(os.path.dirname(DUNST_CONF), exist_ok=True)
         with open(DUNST_CONF, 'w') as f:
             f.write(THEMES[theme_name])
+
+        # Sync wallbash templates if applying Theme #1 and repo dotfiles exist
+        if theme_name == list(THEMES.keys())[0]:
+            script_dir = os.path.dirname(os.path.abspath(__file__))
+            dot_dunst = os.path.join(script_dir, "dotfiles", "dunst")
+            dunst_conf_src = os.path.join(dot_dunst, "dunst.conf")
+            dunst_dcol_src = os.path.join(dot_dunst, "dunst.dcol")
+            if os.path.exists(dunst_conf_src):
+                with open(dunst_conf_src, 'r') as src, open(os.path.expanduser("~/.config/dunst/dunst.conf"), 'w') as dst:
+                    dst.write(src.read())
+            if os.path.exists(dunst_dcol_src):
+                dcol_dst_dir = os.path.expanduser("~/.config/hyde/wallbash/Wall-Ways/notification")
+                os.makedirs(dcol_dst_dir, exist_ok=True)
+                with open(dunst_dcol_src, 'r') as src, open(os.path.join(dcol_dst_dir, "dunst.dcol"), 'w') as dst:
+                    dst.write(src.read())
             
         # Restart Dunst daemon
         subprocess.run(["pkill", "dunst"], capture_output=True)

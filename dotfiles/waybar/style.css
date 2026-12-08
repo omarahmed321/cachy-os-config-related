@@ -31,26 +31,24 @@ tooltip {
 #workspaces button {
     box-shadow: none;
 	text-shadow: none;
-    padding: 0px;
-    border-radius: 10px;
-    margin-top: 3px;
-    margin-bottom: 3px;
-    margin-left: 1px;
-    padding-left: 6px;
-    padding-right: 6px;
-    margin-right: 1px;
+    padding: 0px 6px;
+    border-radius: 12px;
+    margin: 4px 2px;
     color: @main-fg;
     animation: ws_normal 20s ease-in-out 1;
+}
+
+#workspaces button.empty {
+    opacity: 0.35;
 }
 
 #workspaces button.active {
     background: @wb-act-bg;
     color: @wb-act-fg;
-    border-radius: 10px;
-    margin-left: 3px;
-    padding-left: 10px;
-    padding-right: 10px;
-    margin-right: 3px;
+    opacity: 1;
+    border-radius: 12px;
+    margin: 4px 3px;
+    padding: 0px 8px;
     animation: ws_active 20s ease-in-out 1;
     transition: all 0.4s cubic-bezier(.55,-0.68,.48,1.682);
 }
@@ -61,6 +59,18 @@ tooltip {
     border-radius: 10px;
     animation: ws_hover 20s ease-in-out 1;
     transition: all 0.3s cubic-bezier(.55,-0.68,.48,1.682);
+}
+
+#workspaces .taskbar-window,
+#workspaces button.taskbar-window,
+#workspaces button.taskbar-window.active,
+#workspaces button.taskbar-window:hover {
+    background: transparent;
+    padding: 0px 2px;
+    margin: 0px 0px 0px 4px;
+    border-radius: 0px;
+    animation: none;
+    transition: none;
 }
 
 #taskbar button {

@@ -1,0 +1,17 @@
+$HOME/.config/dunst/wallbash.conf|${scrDir}/wallbashdunst.sh
+
+[urgency_low]
+    background = "#<wallbash_pry1>88"
+    foreground = "#<wallbash_txt1>D9"
+    frame_color = "#<wallbash_pry1>00"
+    highlight = "#<wallbash_pry4>"
+    icon = "$HOME/.config/dunst/icons/hyprdots.svg"
+    timeout = 4
+
+[urgency_normal]
+    background = "#<wallbash_pry1>99"
+    foreground = "#<wallbash_txt1>F2"
+    frame_color = "#<wallbash_pry1>00"
+    highlight = "#<wallbash_pry4>"
+    icon = "$HOME/.config/dunst/icons/hyprdots.svg"
+    timeout = 5

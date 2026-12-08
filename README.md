@@ -125,7 +125,7 @@ When you clone this repository, you will find the following files:
 | **`setup-zen-mode.sh`** | **Minimal Zen Mode Theme Toggle.** Standalone script that toggles distraction-free workspace (hides Waybar, zero gaps/borders). |
 | **`setup-initial-cursor-screen.py`** | **Boot Cursor Screen Selector.** Tool to select which display the mouse pointer defaults to when booting into Hyprland. |
 | **`background-for-me.jpg`** | **Signature Paper Wallpaper Asset.** High-resolution background image used by `omar-fav-setup.sh`. |
-| **`setup-waybar-glassmorphism.sh`** | **Glassmorphism 3-Islands Waybar Controller.** Standalone script that configures 3 floating glassmorphic capsules, rounded workspace numbers, laptop battery indicator, and click-to-manage Wi-Fi menu with Pywal integration. |
+| **`setup-waybar-custom.sh`** | **Custom Translucent Waybar Setup.** Applies Omar's translucent Waybar with real app icons (`workspace-taskbar`), sleek workspace pills, prayer times, and Wallbash theme syncing. |
 | **`hypr-display-settings.py`** | **Display & Mouse Settings GUI.** GTK/Tkinter panel for configuring monitor resolution, custom Hz refresh rate text entry, scaling, and mouse pointer sensitivity. |
 | **`monitor-alignment.sh`** | **Dual Monitor Cursor Alignment Tool.** Zenity interactive wizard to calibrate screen rotation and vertical Y-offset alignment so mouse pointer transitions smoothly between dual displays. |
 | **`nightlight-gui.py`** | **Night Light settings GUI.** A GTK4/Adwaita panel for controlling display color warmth (2000–6500K) via `hyprsunset` with real-time auto-saving. Installed to `~/.local/share/bin/nightlight-gui.py`. Launch with `Super + Alt + N`. |

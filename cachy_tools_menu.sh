@@ -45,8 +45,8 @@ NIGHTLIGHT_PATH=$(find_tool "nightlight-gui.py")
 DISPLAY_PATH=$(find_tool "hypr-display-settings.py")
 LAYOUT_GUI_PATH=$(find_tool "monitor-layout-gui.py")
 ALIGNMENT_PATH=$(find_tool "monitor-alignment.sh")
-WAYBAR_PATH=$(find_tool "setup-waybar-glassmorphism.sh")
 WAYBAR_CUSTOM_PATH=$(find_tool "setup-waybar-custom.sh")
+WAYBAR_PATH="$WAYBAR_CUSTOM_PATH"
 ANIMATIONS_PATH=$(find_tool "setup-animations.sh")
 FASTBOOT_PATH=$(find_tool "setup-fast-boot-shutdown.sh")
 PAGEUP_PATH=$(find_tool "double-pageup.sh")
@@ -85,7 +85,7 @@ launch_monitor_layout_gui() {
     if [ -n "$LAYOUT_GUI_PATH" ]; then python3 "$LAYOUT_GUI_PATH" & else echo -e "${RED}[ERROR] monitor-layout-gui.py not found!${NC}"; fi
 }
 launch_waybar_setup() {
-    if [ -n "$WAYBAR_PATH" ]; then bash "$WAYBAR_PATH"; else echo -e "${RED}[ERROR] setup-waybar-glassmorphism.sh not found!${NC}"; fi
+    if [ -n "$WAYBAR_PATH" ]; then bash "$WAYBAR_PATH"; else echo -e "${RED}[ERROR] setup-waybar-custom.sh not found!${NC}"; fi
 }
 launch_waybar_custom() {
     if [ -n "$WAYBAR_CUSTOM_PATH" ]; then bash "$WAYBAR_CUSTOM_PATH"; else echo -e "${RED}[ERROR] setup-waybar-custom.sh not found!${NC}"; fi
@@ -232,7 +232,7 @@ EOF
         echo -e "  ${MAGENTA}${BOLD}4)${NC} 🌙 Launch Night Light GUI (${YELLOW}nightlight-gui.py${NC})"
         echo -e "  ${MAGENTA}${BOLD}5)${NC} 🖥️ Launch Display & Mouse Settings (${YELLOW}hypr-display-settings.py${NC})"
         echo -e "  ${MAGENTA}${BOLD}6)${NC} 🎯 Dual Monitor Cursor Alignment (${YELLOW}monitor-alignment.sh${NC})"
-        echo -e "  ${MAGENTA}${BOLD}7)${NC} 📊 Launch Waybar Glassmorphism Setup (${YELLOW}setup-waybar-glassmorphism.sh${NC})"
+        echo -e "  ${MAGENTA}${BOLD}7)${NC} 📊 Launch Custom Translucent Waybar Setup (${YELLOW}setup-waybar-custom.sh${NC})"
         echo -e "  ${MAGENTA}${BOLD}8)${NC} ⌨️ Double PageUp Listener Trigger (${YELLOW}double-pageup.sh${NC})"
         echo -e "  ${MAGENTA}${BOLD}9)${NC} 🔌 Wi-Fi Hotspot Controller (${YELLOW}start_hotspot.sh${NC})"
         echo -e "  ${CYAN}--------------------------------------------------------------${NC}"

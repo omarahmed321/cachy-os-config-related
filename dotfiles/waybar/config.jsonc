@@ -32,24 +32,13 @@
         "disable-scroll": false,
         "on-scroll-up": "hyprctl dispatch workspace -1",
         "on-scroll-down": "hyprctl dispatch workspace +1",
-        "format": "{name} {windows}",
-        "format-window-separator": " ",
-        "window-rewrite-default": "",
-        "window-rewrite": {
-            "class<kitty>": "",
-            "class<firefox>": "",
-            "class<chromium>": "",
-            "class<google-chrome>": "",
-            "class<dolphin>": "󰉋",
-            "class<thunar>": "󰉋",
-            "class<vs-code-oss>": "󰨞",
-            "class<code-oss>": "󰨞",
-            "class<vscode>": "󰨞",
-            "class<discord>": "󰙯",
-            "class<spotify>": "",
-            "class<steam>": "",
-            "class<vlc>": "󰕼",
-            "class<mpv>": "󰕼"
+        "format": "{name}{windows}",
+        "workspace-taskbar": {
+            "enable": true,
+            "format": "{icon}",
+            "icon-size": 13,
+            "max-icons": 3,
+            "update-active-window": false
         },
         "persistent-workspaces": {
             "1": [],
