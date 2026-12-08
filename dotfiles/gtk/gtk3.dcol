@@ -3520,10 +3520,10 @@ menu,
 .context-menu {
   margin: 6px;
   padding: 6px;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.78)>;
   background-clip: border-box;
   border-radius: 12px;
-  border: 2px solid #<wallbash_4xa8>;
+  border: 1px solid <wallbash_1xa8_rgba(0.16)>;
 }
 
 .csd menu,
@@ -3550,8 +3550,8 @@ menu menuitem:hover,
 .menu menuitem:hover,
 .context-menu menuitem:hover {
   transition: none;
-  background-color: #<wallbash_1xa3>;
-  color: #<wallbash_3xa7>;
+  background-color: <wallbash_pry4_rgba(0.35)>;
+  color: #<wallbash_4xa9>;
   font-weight: 500;
 }
 
@@ -3629,7 +3629,7 @@ menu > arrow,
   min-height: 16px;
   min-width: 16px;
   padding: 4px;
-  background-color: #<wallbash_1xa2>;
+  background-color: transparent;
   color: <wallbash_4xa9_rgba(0.7)>;
 }
 
