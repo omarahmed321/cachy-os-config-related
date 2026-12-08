@@ -473,7 +473,7 @@ hl.bind(mainMod .. " + CONTROL + L", hl.dsp.group.next())
 hl.bind(mainMod .. " + CONTROL + SHIFT + H", hl.dsp.group.move_window({ direction = "b" }))
 hl.bind(mainMod .. " + CONTROL + SHIFT + L", hl.dsp.group.move_window({ direction = "f" }))
 
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh s"))
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh sf"))
 hl.bind(mainMod .. " + CONTROL + P", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh sf"))
 hl.bind(mainMod .. " + ALT + P", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh m"))
 hl.bind("Print", hl.dsp.exec_cmd(scrPath .. "/screenshot.sh p"))
