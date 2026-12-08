@@ -269,7 +269,7 @@ fi
 echo -e "Using GPU driver configuration for: ${CYAN}${GPU_VENDOR}${NC}"
 
 REQUIRED_PACKAGES=(
-    hyprland waybar dunst rofi kitty firefox zen-browser-bin code dolphin ark yazi sddm-astronaut-theme
+    hyprland waybar dunst rofi kitty firefox zen-browser-bin code dolphin ark yazi sddm-astronaut-theme trash-cli libreoffice-fresh btop
     swaylock-effects-git wlogout cliphist hyprpicker hyprsunset hyprlock
     grimblast-git slurp swappy jq polkit-kde-agent eza awesome-terminal-fonts
     ttf-meslo-nerd ttf-jetbrains-mono-nerd blueman bluez bluez-utils
@@ -3013,7 +3013,7 @@ windowrule = float 1, match:class ^(xdg-desktop-portal-gtk)$
 # █▄▄ █▀█ ░█░ ██▄ █▀▄   █▀▄ █▄█ █▄▄ ██▄ ▄█
 
 layerrule = blur 1, match:namespace rofi
-layerrule = ignore_alpha 1, match:namespace rofi
+layerrule = ignore_alpha 0.2, match:namespace rofi
 layerrule = blur 1, match:namespace notifications
 layerrule = ignore_alpha 0.2, match:namespace notifications
 layerrule = blur 1, match:namespace swaync-notification-window
@@ -3922,7 +3922,7 @@ for _, t in ipairs({ "Open", "Choose Files", "Save As", "Confirm to replace file
 end
 
 hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.05 })
-hl.layer_rule({ match = { namespace = "rofi" }, blur = true, ignore_alpha = 1 })
+hl.layer_rule({ match = { namespace = "rofi" }, blur = true, ignore_alpha = 0.2 })
 hl.layer_rule({ match = { namespace = "notifications" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "swaync-notification-window" }, blur = true, ignore_alpha = 1 })
 hl.layer_rule({ match = { namespace = "swaync-control-center" }, blur = true, ignore_alpha = 1 })

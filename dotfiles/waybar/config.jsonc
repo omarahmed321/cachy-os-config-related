@@ -123,22 +123,24 @@
             "h": 60, // high
             "m": 30, // medium
         },
-        "interval": 30,
+        "interval": 3,
         "format": "󰾆 {used:0.1f}GB",
         "rotate": 0,
         "format-m": "󰾅 {used:0.1f}GB",
         "format-h": "󰓅 {used:0.1f}GB",
         "format-c": " {used:0.1f}GB",
         "format-alt": "󰾆 {percentage}%",
+        "on-click-right": "kitty -e btop",
         "max-length": 10,
         "tooltip": true,
         "tooltip-format": "󰾆 {percentage}%\n {used:0.1f}GB/{total:0.1f}GB"
     },
 
     "cpu": {
-        "interval": 10,
+        "interval": 2,
         "format": "󰍛 {usage}%",
         "rotate": 0,
+        "on-click-right": "kitty -e btop",
         "format-alt": "{icon0}{icon1}{icon2}{icon3}",
         "format-icons": ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"]
     },

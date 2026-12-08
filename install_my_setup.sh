@@ -159,7 +159,7 @@ if [[ "$opt_install_pkgs" =~ ^[Yy]$ ]]; then
     fi
     
     REQUIRED_PACKAGES=(
-        hyprland waybar dunst rofi-wayland kitty firefox zen-browser-bin code dolphin yazi sddm-astronaut-theme
+        hyprland waybar dunst rofi-wayland kitty firefox zen-browser-bin code dolphin yazi sddm-astronaut-theme trash-cli libreoffice-fresh btop
         swaylock-effects-git wlogout cliphist hyprpicker hyprsunset hyprlock
         grimblast-git slurp jq polkit-kde-agent eza awesome-terminal-fonts
         ttf-meslo-nerd ttf-jetbrains-mono-nerd blueman bluez bluez-utils
