@@ -74,7 +74,7 @@
     "custom/prayer": {
         "format": "{}",
         "exec": "$HOME/.local/share/bin/prayer_times.py",
-        "interval": 1,
+        "restart-interval": 60,
         "tooltip": false
     },
 "pulseaudio": {

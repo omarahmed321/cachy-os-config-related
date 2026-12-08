@@ -93,6 +93,7 @@ dummy {
 // Elements //
 element {
     enabled:                     true;
+    spacing:                     0.8em;
     padding:                     0.5em;
     cursor:                      pointer;
     background-color:            transparent;
@@ -102,8 +103,14 @@ element selected.normal {
     background-color:            @select-bg;
     text-color:                  @select-fg;
 }
+element-icon {
+    size:                        2.4em;
+    cursor:                      inherit;
+    background-color:            transparent;
+    vertical-align:              0.5;
+}
 element-text {
-    vertical-align:              0.0;
+    vertical-align:              0.5;
     horizontal-align:            0.0;
     cursor:                      inherit;
     background-color:            transparent;

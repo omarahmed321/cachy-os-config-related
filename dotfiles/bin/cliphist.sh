@@ -1,4 +1,4 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
 
 # Set variables
 scrDir=$(dirname "$(realpath "$0")")
@@ -54,18 +54,63 @@ else
     main_action="History"
 fi
 
+# Helper: build rofi menu with real image thumbnails (cached in /tmp) and clean labels
+show_cliphist_menu() {
+    local placeholder="$1"
+    local thumb_dir="/tmp/cliphist-thumbs"
+    mkdir -p "$thumb_dir"
+
+    local -a raw_lines=()
+    mapfile -t raw_lines < <(cliphist list)
+    [ ${#raw_lines[@]} -eq 0 ] && return 1
+
+    local idx
+    idx=$(
+        for line in "${raw_lines[@]}"; do
+            id="${line%%$'\t'*}"
+            content="${line#*$'\t'}"
+            if [[ "$content" =~ ^\[\[\ binary\ data\ ([0-9.]+\ [A-Za-z]+)\ ([a-zA-Z0-9]+)\ ([0-9]+x[0-9]+)\ \]\]$ ]]; then
+                size="${BASH_REMATCH[1]}"
+                ext="${BASH_REMATCH[2]}"
+                dims="${BASH_REMATCH[3]}"
+                thumb="${thumb_dir}/${id}.${ext}"
+                if [ ! -f "$thumb" ]; then
+                    printf '%s\n' "$line" | cliphist decode > "$thumb" 2>/dev/null || rm -f "$thumb"
+                fi
+                if [ -s "$thumb" ]; then
+                    printf 'Image  %s  (%s)\0icon\x1f%s\n' "$dims" "$size" "$thumb"
+                else
+                    printf 'Image  %s  (%s)\n' "$dims" "$size"
+                fi
+            elif [[ "$content" =~ ^\[\[\ binary\ data ]]; then
+                printf 'Binary  %s\n' "$content"
+            else
+                printf '%s\n' "$content"
+            fi
+        done | rofi -dmenu -show-icons -format i \
+            -theme-str "entry { placeholder: \"${placeholder}\";}" \
+            -theme-str "${r_scale}" \
+            -theme-str "${r_override}" \
+            -config "${roconf}"
+    )
+
+    if [[ "$idx" =~ ^[0-9]+$ ]] && [ "$idx" -lt "${#raw_lines[@]}" ]; then
+        printf '%s\n' "${raw_lines[$idx]}"
+        return 0
+    fi
+    return 1
+}
+
 case "${main_action}" in
 "History")
-    selected_item=$(cliphist list | rofi -dmenu -theme-str "entry { placeholder: \"History...\";}" -theme-str "${r_scale}" -theme-str "${r_override}" -config "${roconf}")
-    if [ -n "$selected_item" ]; then
-        echo "$selected_item" | cliphist decode | wl-copy
-        notify-send "Copied to clipboard."
+    if selected_item=$(show_cliphist_menu "History..."); then
+        printf '%s\n' "$selected_item" | cliphist decode | wl-copy
     fi
     ;;
 "Delete")
-    selected_item=$(cliphist list | rofi -dmenu -theme-str "entry { placeholder: \"Delete...\";}" -theme-str "${r_scale}" -theme-str "${r_override}" -config "${roconf}")
-    if [ -n "$selected_item" ]; then
-        echo "$selected_item" | cliphist delete
+    if selected_item=$(show_cliphist_menu "Delete..."); then
+        printf '%s\n' "$selected_item" | cliphist delete
+        rm -f "/tmp/cliphist-thumbs/${selected_item%%$'\t'*}."* 2>/dev/null || true
         notify-send "Deleted."
     fi
     ;;
