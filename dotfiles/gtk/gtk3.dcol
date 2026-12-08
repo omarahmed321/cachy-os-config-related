@@ -1312,7 +1312,7 @@ entry progress {
     box-shadow 300ms cubic-bezier(0, 0, 0.2, 1);
   border-image: none;
   box-shadow: inset 0 0 0 2px transparent;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: #<wallbash_4xa9>;
 }
 
@@ -2733,7 +2733,7 @@ toolbar.osd {
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>,
     inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 frame.documents-dropdown:backdrop,
@@ -3239,7 +3239,7 @@ headerbar.windowhandle
 headerbar.windowhandle
   viewswitcher
   button:not(.titlebutton):not(.suggested-action):not(.destructive-action):checked {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: #<wallbash_3xa7>;
   font-weight: 500;
 }
@@ -3677,7 +3677,7 @@ menu separator,
 popover.background {
   transition: box-shadow 75ms cubic-bezier(0, 0, 0.2, 1);
   padding: 0;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   border-radius: 12px;
 }
 
@@ -3706,7 +3706,7 @@ popover.background > toolbar {
 popover.background list,
 popover.background .view:not(:selected),
 popover.background toolbar {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 popover.background.combo viewport.frame > list {
@@ -5340,19 +5340,19 @@ calendar:indeterminate {
  * Dialogs *
  ***********/
 messagedialog.background {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 messagedialog .titlebar {
   min-height: 24px;
   border-style: none;
   box-shadow: inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: #<wallbash_4xa9>;
 }
 
 messagedialog .titlebar:backdrop {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: <wallbash_4xa9_rgba(0.7)>;
 }
 
@@ -5946,7 +5946,7 @@ colorchooser .popover.osd {
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>,
     inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 colorchooser .popover.osd:backdrop {
@@ -6147,7 +6147,7 @@ cursor-handle.insertion-cursor:dir(rtl) {
   border: solid 1px <wallbash_4xa9_rgba(0.12)>;
   border-radius: 7px;
   box-shadow: inset 0 -2px <wallbash_4xa9_rgba(0.12)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: #<wallbash_4xa9>;
   font-size: smaller;
 }
@@ -6882,7 +6882,7 @@ window.org-gnome-gedit
 }
 
 .gedit-search-slider .linked:not(.vertical) > entry:not(.error) {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .gedit-search-slider .linked:not(.vertical) > entry.error ~ button {
@@ -7368,7 +7368,7 @@ box.horizontal
   list:not(.view):not(.tweak-group)
   row.activatable:selected,
 list.navigation-sidebar > row:selected {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 window.background.csd
@@ -9485,7 +9485,7 @@ window.background > box.vertical > scrolledwindow > widget toolbar button {
  * Chromium *
  ************/
 window.background.chromium {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 window.background.chromium decoration {
@@ -10068,7 +10068,7 @@ PanelApplet.wnck-applet .wnck-pager:selected {
   border: 1px solid <wallbash_txt4_rgba(0.2)>;
   border-radius: 7px;
   box-shadow: inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 #MatePanelPopupWindow frame > border {
@@ -10114,7 +10114,7 @@ na-tray-applet {
   border: 1px solid <wallbash_txt4_rgba(0.2)>;
   border-radius: 7px;
   box-shadow: inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .mate-panel-applet-slider frame > border {
@@ -10132,7 +10132,7 @@ na-tray-applet {
 
 #mate-menu {
   border: 1px solid <wallbash_txt4_rgba(0.2)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 #mate-menu button {
@@ -10167,7 +10167,7 @@ na-tray-applet {
 
 .brisk-menu {
   box-shadow: inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .brisk-menu entry {
@@ -10376,7 +10376,7 @@ na-tray-applet {
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>,
     inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .lock-dialog frame > border {
@@ -10430,7 +10430,7 @@ MsdOsdWindow.background.osd .progressbar {
   border-radius: 6px;
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .budgie-popover .container {
@@ -10987,7 +10987,7 @@ frame.raven-frame > border {
 }
 
 .raven {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   box-shadow: 0 8px 6px -5px <wallbash_txt4_rgba(0.2)>,
     0 16px 14.4px 2px <wallbash_txt4_rgba(0.14)>, 0 6px 18px 5px <wallbash_txt4_rgba(0.12)>;
 }
@@ -11148,7 +11148,7 @@ calendar.raven-calendar:selected {
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>,
     inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .drop-shadow .linked > button {
@@ -11159,7 +11159,7 @@ calendar.raven-calendar:selected {
 .budgie-polkit-dialog,
 .budgie-run-dialog {
   box-shadow: inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .budgie-session-dialog.background.csd,
@@ -11385,7 +11385,7 @@ window.background.csd.thunar
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>,
     inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 #content_frame {

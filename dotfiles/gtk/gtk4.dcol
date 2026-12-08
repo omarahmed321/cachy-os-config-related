@@ -2151,7 +2151,7 @@ toolbar.osd {
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>,
     inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .app-notification:backdrop,
@@ -2897,7 +2897,7 @@ popover.background > arrow,
 popover.background > contents {
   transition: box-shadow 75ms cubic-bezier(0, 0, 0.2, 1);
   padding: 6px;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   background-clip: border-box;
   border-radius: 12px;
   color: #<wallbash_4xa9>;
@@ -3036,7 +3036,7 @@ notebook > header tab:checked,
 tabbar scrolledwindow:not(.pinned) > tabbox tab:selected,
 notebook > header tab:selected {
   transition: all 75ms cubic-bezier(0, 0, 0.2, 1);
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: #<wallbash_3xa7>;
   box-shadow: 0 1px 3px <wallbash_txt4_rgba(0.06)>;
 }
@@ -4921,7 +4921,7 @@ calendar > grid > label.day-number.other-month {
  * Dialogs *
  ***********/
 window.dialog.message.background {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 window.dialog.message box.dialog-vbox.vertical {
@@ -4932,12 +4932,12 @@ window.dialog.message .titlebar {
   min-height: 24px;
   border-style: none;
   box-shadow: inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: #<wallbash_4xa9>;
 }
 
 window.dialog.message .titlebar:backdrop {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: <wallbash_4xa9_rgba(0.7)>;
 }
 
@@ -5111,7 +5111,7 @@ separator.sidebar.selection-mode,
 }
 
 .navigation-sidebar > row:selected:hover {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 .navigation-sidebar > row:selected:focus-visible:focus-within {
@@ -5347,7 +5347,7 @@ infobar.question:backdrop > revealer > box *:link {
 
 infobar.action:hover > revealer > box,
 infobar.question:hover > revealer > box {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: #<wallbash_4xa4>;
   border-radius: 6px;
 }
@@ -5500,7 +5500,7 @@ colorswatch#add-color-button:only-child {
 }
 
 colorswatch#add-color-button overlay {
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 colorswatch:disabled {
@@ -5525,7 +5525,7 @@ colorchooser .popover.osd {
   box-shadow: 0 2px 2.4px -1px <wallbash_txt4_rgba(0.2)>,
     0 4px 3px 0 <wallbash_txt4_rgba(0.14)>, 0 1px 6px 0 <wallbash_txt4_rgba(0.12)>,
     inset 0 1px <wallbash_4xa9_rgba(0.1)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
 }
 
 colorchooser .popover.osd:backdrop {
@@ -5764,7 +5764,7 @@ shortcut > .keycap {
   border: solid 1px <wallbash_4xa9_rgba(0.12)>;
   border-radius: 7px;
   box-shadow: inset 0 -2px <wallbash_4xa9_rgba(0.12)>;
-  background-color: #<wallbash_1xa2>;
+  background-color: <wallbash_pry1_rgba(0.82)>;
   color: #<wallbash_4xa9>;
   font-size: smaller;
 }
