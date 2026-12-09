@@ -91,8 +91,8 @@ button {
     text-color:                  @main-fg;
 }
 button selected {
-    background-color:            @main-fg;
-    text-color:                  @main-bg;
+    background-color:            @select-bg;
+    text-color:                  @select-fg;
 }
 
 
