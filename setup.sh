@@ -91,17 +91,19 @@ run_task_manager() {
 
 run_display_tools() {
     echo -e "\n${CYAN}${BOLD}Display & Screen Tools:${NC}"
-    echo -e "  1) Hyprland Display Settings GUI"
-    echo -e "  2) Monitor Layout GUI"
-    echo -e "  3) Nightlight GUI"
-    echo -e "  4) SDDM Screen Config"
+    echo -e "  1) nwg-displays (Visual Monitor Manager for Hyprland)"
+    echo -e "  2) Hyprland Display Settings GUI"
+    echo -e "  3) Monitor Layout GUI"
+    echo -e "  4) Nightlight GUI"
+    echo -e "  5) SDDM Screen Config"
     echo -e "  0) Back"
     read -rp "Choose: " sub
     case "${sub:-0}" in
-        1) python3 "$SCRIPT_DIR/hypr-display-settings.py" & ;;
-        2) python3 "$SCRIPT_DIR/monitor-layout-gui.py" & ;;
-        3) python3 "$SCRIPT_DIR/nightlight-gui.py" & ;;
-        4) bash "$SCRIPT_DIR/setup-sddm-screen.sh" ;;
+        1) command -v nwg-displays >/dev/null 2>&1 && (nwg-displays &) || echo -e "${YELLOW}Install first: sudo pacman -S nwg-displays${NC}" ;;
+        2) python3 "$SCRIPT_DIR/hypr-display-settings.py" & ;;
+        3) python3 "$SCRIPT_DIR/monitor-layout-gui.py" & ;;
+        4) python3 "$SCRIPT_DIR/nightlight-gui.py" & ;;
+        5) bash "$SCRIPT_DIR/setup-sddm-screen.sh" ;;
         *) ;;
     esac
 }
