@@ -18,7 +18,7 @@
 
 	"modules-left": ["custom/padd","hyprland/workspaces","custom/padd"],
 	"modules-center": ["custom/padd","clock","custom/prayer","custom/padd"],
-	"modules-right": ["custom/padd","pulseaudio","custom/separator","memory","custom/separator","cpu","custom/padd"],
+	"modules-right": ["custom/padd","network","bluetooth","custom/separator","pulseaudio","custom/separator","memory","custom/separator","cpu","custom/padd"],
 
 
 // sourced from modules based on config.ctl //
@@ -76,6 +76,33 @@
         "exec": "$HOME/.local/share/bin/prayer_times.py",
         "restart-interval": 60,
         "tooltip": false
+    },
+    "network": {
+        "tooltip": true,
+        "format-wifi": " ",
+        "rotate": 0,
+        "format-ethernet": "󰈀 ",
+        "tooltip-format": "Network: <big><b>{essid}</b></big>\nSignal: <b>{signalStrength}%</b> ({frequency}MHz)\nIP: <b>{ipaddr}/{cidr}</b>\n\nLeft-click: Connect Wi-Fi\nRight-click: Network Editor",
+        "format-linked": "󰈀 {ifname}",
+        "format-disconnected": "󰖪 ",
+        "tooltip-format-disconnected": "Disconnected\nLeft-click: Connect Wi-Fi",
+        "interval": 3,
+        "on-click": "kitty --class floating_nmtui -e nmtui connect",
+        "on-click-right": "nm-connection-editor"
+    },
+    "bluetooth": {
+        "format": "",
+        "rotate": 0,
+        "format-off": "󰂲",
+        "format-disabled": "󰂲",
+        "format-connected": "󰂱 {num_connections}",
+        "format-connected-battery": "󰂱 {device_battery_percentage}%",
+        "tooltip-format": "{controller_alias}\n{num_connections} connected\n\nLeft-click: Bluetooth Manager\nRight-click: Toggle Bluetooth",
+        "tooltip-format-connected": "{controller_alias}\n{num_connections} connected\n\n{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "tooltip-format-enumerate-connected-battery": "{device_alias} ({device_battery_percentage}%)",
+        "on-click": "blueman-manager",
+        "on-click-right": "rfkill toggle bluetooth"
     },
 "pulseaudio": {
     "format": "{icon} {volume}",

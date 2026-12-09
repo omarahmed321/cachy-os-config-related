@@ -2724,6 +2724,11 @@ animations {
 windowrule = animation fade, match:class ^(org\.kde\.dolphin)$, match:floating 1
 windowrule = rounding 12, match:class ^(org\.kde\.dolphin)$, match:floating 1
 
+# Floating centered Wi-Fi picker (Waybar network click)
+windowrule = float 1, match:class ^(floating_nmtui)$
+windowrule = size 720 520, match:class ^(floating_nmtui)$
+windowrule = center 1, match:class ^(floating_nmtui)$
+
 # Wipe clipboard history on startup to prevent database bloat
 exec-once = cliphist wipe
 

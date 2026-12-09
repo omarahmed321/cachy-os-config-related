@@ -1,0 +1,13 @@
+    "network": {
+        "tooltip": true,
+        "format-wifi": " ",
+        "rotate": ${r_deg},
+        "format-ethernet": "󰈀 ",
+        "tooltip-format": "Network: <big><b>{essid}</b></big>\nSignal: <b>{signalStrength}%</b> ({frequency}MHz)\nIP: <b>{ipaddr}/{cidr}</b>\n\nLeft-click: Connect Wi-Fi\nRight-click: Network Editor",
+        "format-linked": "󰈀 {ifname}",
+        "format-disconnected": "󰖪 ",
+        "tooltip-format-disconnected": "Disconnected\nLeft-click: Connect Wi-Fi",
+        "interval": 3,
+        "on-click": "kitty --class floating_nmtui -e nmtui connect",
+        "on-click-right": "nm-connection-editor"
+    },
