@@ -122,11 +122,49 @@ run_full_restore() {
     bash "$SCRIPT_DIR/restore_my_setup.sh"
 }
 
+run_ui_polish() {
+    echo -e "\n${CYAN}${BOLD}[+] Applying UI Polish (Rofi Glass, Super+V Thumbnails, GTK/Kvantum Glass Menus, Dolphin)...${NC}"
+    # 1. Super+V Clipboard (fractional scale fix + real image thumbnails)
+    if [ -f "$SCRIPT_DIR/dotfiles/bin/cliphist.sh" ]; then
+        mkdir -p "$HOME/.local/share/bin"
+        cp -f "$SCRIPT_DIR/dotfiles/bin/cliphist.sh" "$HOME/.local/share/bin/cliphist.sh"
+        chmod +x "$HOME/.local/share/bin/cliphist.sh"
+    fi
+    # 2. Rofi frosted glass (no hardcoded dark leaf wallpaper)
+    if [ -d "$SCRIPT_DIR/dotfiles/rofi" ]; then
+        mkdir -p "$HOME/.config/rofi/styles" "$HOME/.config/hyde/wallbash/Wall-Dcol"
+        [ -f "$SCRIPT_DIR/dotfiles/rofi/styles/style_5.rasi" ] && cp -f "$SCRIPT_DIR/dotfiles/rofi/styles/style_5.rasi" "$HOME/.config/rofi/styles/style_5.rasi"
+        [ -f "$SCRIPT_DIR/dotfiles/rofi/clipboard.rasi" ] && cp -f "$SCRIPT_DIR/dotfiles/rofi/clipboard.rasi" "$HOME/.config/rofi/clipboard.rasi"
+        [ -f "$SCRIPT_DIR/dotfiles/rofi/rofi.dcol" ] && cp -f "$SCRIPT_DIR/dotfiles/rofi/rofi.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/rofi.dcol"
+    fi
+    # 3. GTK3/GTK4 calm dark-green selection & glassmorphism menus/popovers
+    if [ -d "$SCRIPT_DIR/dotfiles/gtk" ]; then
+        mkdir -p "$HOME/.config/hyde/wallbash/Wall-Dcol/gtk"
+        [ -f "$SCRIPT_DIR/dotfiles/gtk/gtk3.dcol" ] && cp -f "$SCRIPT_DIR/dotfiles/gtk/gtk3.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/gtk/gtk3.dcol"
+        [ -f "$SCRIPT_DIR/dotfiles/gtk/gtk4.dcol" ] && cp -f "$SCRIPT_DIR/dotfiles/gtk/gtk4.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/gtk/gtk4.dcol"
+    fi
+    # 4. Dolphin Office icons, dark glass toolbar/menus, disable Qt AnimateMenu
+    if [ -d "$SCRIPT_DIR/dotfiles/dolphin" ]; then
+        mkdir -p "$HOME/.config/qt6ct" "$HOME/.config/hyde/wallbash/Wall-Dcol/kvantum"
+        [ -f "$SCRIPT_DIR/dotfiles/dolphin/dolphinrc" ] && cp -f "$SCRIPT_DIR/dotfiles/dolphin/dolphinrc" "$HOME/.config/dolphinrc"
+        [ -f "$SCRIPT_DIR/dotfiles/dolphin/qt6ct.conf" ] && cp -f "$SCRIPT_DIR/dotfiles/dolphin/qt6ct.conf" "$HOME/.config/qt6ct/qt6ct.conf"
+        [ -f "$SCRIPT_DIR/dotfiles/dolphin/kvconfig.dcol" ] && cp -f "$SCRIPT_DIR/dotfiles/dolphin/kvconfig.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/kvantum/kvconfig.dcol"
+        [ -f "$SCRIPT_DIR/dotfiles/dolphin/kvantum.dcol" ] && cp -f "$SCRIPT_DIR/dotfiles/dolphin/kvantum.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/kvantum/kvantum.dcol"
+    fi
+    # Re-apply wallbash color generation if available so live GTK/Kvantum/Rofi themes update immediately
+    if [ -x "$HOME/.local/share/bin/swwwallbash.sh" ] && [ -f "$HOME/.cache/hyde/wall.set" ]; then
+        "$HOME/.local/share/bin/swwwallbash.sh" "$HOME/.cache/hyde/wall.set" >/dev/null 2>&1 || true
+    fi
+    command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    echo -e "${GREEN}[OK] UI Polish (Rofi, Clipboard, GTK, Dolphin) applied!${NC}"
+}
+
 run_core_pack() {
     run_waybar
     run_dunst
     run_animations
     run_fast_boot
+    run_ui_polish
     echo -e "\n${GREEN}${BOLD}[OK] All Core Visual & Speed optimizations applied!${NC}"
 }
 
@@ -142,6 +180,7 @@ dispatch_choice() {
         8) run_display_tools ;;
         9) run_fav_preset ;;
         10) run_full_restore ;;
+        11) run_ui_polish ;;
         a|A) run_core_pack ;;
         q|Q|0) exit 0 ;;
         *) echo -e "${RED}Invalid option: $1${NC}" ;;
@@ -165,8 +204,9 @@ show_menu() {
     echo -e "  ${CYAN}${BOLD}8)${NC}  🖥️  Display & Nightlight  ${DIM}(Monitor layout, nightlight, SDDM)${NC}"
     echo -e "  ${MAGENTA}${BOLD}9)${NC}  ⭐ Omar's Favorite Pack  ${DIM}(Waybar + Dunst + Animations + Wallpaper)${NC}"
     echo -e "  ${YELLOW}${BOLD}10)${NC} 🚀 Full System Restore   ${DIM}(Complete fresh-machine restore_my_setup.sh)${NC}"
+    echo -e "  ${GREEN}${BOLD}11)${NC} 🪟 UI Glass & Dolphin    ${DIM}(Rofi glass + Super+V thumbs + GTK/Dolphin)${NC}"
     echo ""
-    echo -e "  ${GREEN}${BOLD}a)${NC}  🔥 Apply Core Pack       ${DIM}(Runs 1 + 2 + 3 + 4 automatically)${NC}"
+    echo -e "  ${GREEN}${BOLD}a)${NC}  🔥 Apply Core Pack       ${DIM}(Runs 1 + 2 + 3 + 4 + 11 automatically)${NC}"
     echo -e "  ${RED}${BOLD}q)${NC}  ❌ Quit"
     echo ""
     echo -e "${DIM}  Tip: You can pick multiple options separated by spaces (e.g. 1 2 3)${NC}"
@@ -183,11 +223,12 @@ if [ $# -gt 0 ]; then
             --animations) run_animations ;;
             --fast-boot)  run_fast_boot ;;
             --zen)        run_zen_theme ;;
+            --ui-polish)  run_ui_polish ;;
             --fav)        run_fav_preset ;;
             --all|--core) run_core_pack ;;
             --restore)    run_full_restore ;;
             -h|--help)
-                echo "Usage: ./setup.sh [--waybar] [--dunst] [--animations] [--fast-boot] [--zen] [--fav] [--all] [--restore]"
+                echo "Usage: ./setup.sh [--waybar] [--dunst] [--animations] [--fast-boot] [--zen] [--ui-polish] [--fav] [--all] [--restore]"
                 exit 0
                 ;;
             *)

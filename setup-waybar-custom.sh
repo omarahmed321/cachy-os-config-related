@@ -18,6 +18,8 @@ if [ -d "$DOT_WAYBAR" ]; then
     cp -f "$DOT_WAYBAR/style.css" "$HOME/.config/waybar/style.css"
     cp -f "$DOT_WAYBAR/style.css" "$HOME/.config/waybar/modules/style.css"
     [ -f "$DOT_WAYBAR/modules/workspaces.jsonc" ] && cp -f "$DOT_WAYBAR/modules/workspaces.jsonc" "$HOME/.config/waybar/modules/workspaces.jsonc"
+    [ -f "$DOT_WAYBAR/modules/memory.jsonc" ] && cp -f "$DOT_WAYBAR/modules/memory.jsonc" "$HOME/.config/waybar/modules/memory.jsonc"
+    [ -f "$DOT_WAYBAR/modules/cpu.jsonc" ] && cp -f "$DOT_WAYBAR/modules/cpu.jsonc" "$HOME/.config/waybar/modules/cpu.jsonc"
     [ -f "$DOT_WAYBAR/waybar.dcol" ] && cp -f "$DOT_WAYBAR/waybar.dcol" "$HOME/.config/hyde/wallbash/Wall-Ways/waybar.dcol"
 else
     echo "[ERROR] $DOT_WAYBAR not found!" >&2

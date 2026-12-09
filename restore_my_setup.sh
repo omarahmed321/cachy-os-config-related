@@ -2476,6 +2476,12 @@ if [ -f "$SCRIPT_DIR/setup-notifications-theme.py" ]; then
     python3 "$SCRIPT_DIR/setup-notifications-theme.py" --auto || true
 fi
 
+# Apply UI polish (Rofi glass, Super+V image thumbnails, calm GTK/Kvantum menus, Dolphin Office icons)
+if [ -f "$SCRIPT_DIR/setup.sh" ]; then
+    echo -e "${CYAN}Applying UI Glass & Dolphin/Clipboard polish...${NC}"
+    bash "$SCRIPT_DIR/setup.sh" --ui-polish || true
+fi
+
 # Deploy Bibata-Modern-Ice cursor theme locally (passwordless and robust)
 if [ ! -d "$HOME/.icons/Bibata-Modern-Ice" ]; then
     echo -e "${CYAN}Installing Bibata-Modern-Ice cursor theme locally...${NC}"
@@ -5667,6 +5673,12 @@ fi
 if [ -f "$SCRIPT_DIR/setup-notifications-theme.py" ]; then
     echo -e "${CYAN}Applying borderless frosted glass Dunst notifications...${NC}"
     python3 "$SCRIPT_DIR/setup-notifications-theme.py" --auto || true
+fi
+
+# Apply UI polish (Rofi glass, Super+V image thumbnails, calm GTK/Kvantum menus, Dolphin Office icons)
+if [ -f "$SCRIPT_DIR/setup.sh" ]; then
+    echo -e "${CYAN}Applying UI Glass & Dolphin/Clipboard polish...${NC}"
+    bash "$SCRIPT_DIR/setup.sh" --ui-polish || true
 fi
 
 # Ensure default wallpaper is set to 'background_for_me.jpg' and cache is fully generated
