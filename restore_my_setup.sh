@@ -269,7 +269,7 @@ fi
 echo -e "Using GPU driver configuration for: ${CYAN}${GPU_VENDOR}${NC}"
 
 REQUIRED_PACKAGES=(
-    hyprland waybar dunst rofi kitty firefox zen-browser-bin code dolphin ark yazi sddm-astronaut-theme trash-cli libreoffice-fresh btop
+    hyprland waybar dunst rofi kitty firefox zen-browser-bin code dolphin ark yazi 7zip resvg zoxide sddm-astronaut-theme trash-cli libreoffice-fresh btop
     swaylock-effects-git wlogout cliphist hyprpicker hyprsunset hyprlock
     grimblast-git slurp swappy jq polkit-kde-agent eza awesome-terminal-fonts
     ttf-meslo-nerd ttf-jetbrains-mono-nerd blueman bluez bluez-utils

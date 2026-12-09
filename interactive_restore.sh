@@ -55,7 +55,7 @@ DESC_MOD1="Installs essential development tools & packages via pacman:
 
 if prompt_module "1. Core System & Base Packages" "$DESC_MOD1"; then
     echo -e "${GREEN}[+] Installing Core System & Base Packages...${NC}"
-    sudo pacman -S --noconfirm --needed base-devel git curl wget jq eza fzf fastfetch unzip p7zip python python-pip || true
+    sudo pacman -S --noconfirm --needed base-devel git curl wget jq eza fzf fastfetch unzip 7zip resvg zoxide python python-pip || true
     echo -e "${GREEN}[OK] Core System Packages processed.${NC}\n"
 fi
 
