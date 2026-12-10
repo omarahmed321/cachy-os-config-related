@@ -193,7 +193,7 @@ run_gpu_switcher() {
         2) sudo envycontrol -s integrated && echo -e "${GREEN}[OK] Switched to integrated. Reboot to apply.${NC}" ;;
         3)
             command -v xhost >/dev/null 2>&1 && xhost +SI:localuser:root >/dev/null 2>&1 || true
-            sudo envycontrol -s nvidia --dm sddm
+            sudo DISPLAY="${DISPLAY:-:0}" envycontrol -s nvidia --dm sddm
             command -v xhost >/dev/null 2>&1 && xhost -SI:localuser:root >/dev/null 2>&1 || true
             echo -e "${GREEN}[OK] Switched to nvidia. Reboot to apply.${NC}"
             ;;

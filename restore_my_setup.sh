@@ -2482,6 +2482,13 @@ if [ -f "$SCRIPT_DIR/setup.sh" ]; then
     bash "$SCRIPT_DIR/setup.sh" --ui-polish || true
 fi
 
+# Patch upstream envycontrol.py UnboundLocalError bug on Wayland/XWayland if installed
+for ec_py in /usr/lib/python*/site-packages/envycontrol.py; do
+    if [ -f "$ec_py" ] && grep -q "xrandr_output = subprocess.check_output" "$ec_py" && ! grep -q 'xrandr_output = ""' "$ec_py"; then
+        sudo sed -i 's/    try:/    xrandr_output = ""\n    try:/' "$ec_py" 2>/dev/null || true
+    fi
+done
+
 # Deploy Bibata-Modern-Ice cursor theme locally (passwordless and robust)
 if [ ! -d "$HOME/.icons/Bibata-Modern-Ice" ]; then
     echo -e "${CYAN}Installing Bibata-Modern-Ice cursor theme locally...${NC}"
@@ -5686,6 +5693,13 @@ if [ -f "$SCRIPT_DIR/setup.sh" ]; then
     echo -e "${CYAN}Applying UI Glass & Dolphin/Clipboard polish...${NC}"
     bash "$SCRIPT_DIR/setup.sh" --ui-polish || true
 fi
+
+# Patch upstream envycontrol.py UnboundLocalError bug on Wayland/XWayland if installed
+for ec_py in /usr/lib/python*/site-packages/envycontrol.py; do
+    if [ -f "$ec_py" ] && grep -q "xrandr_output = subprocess.check_output" "$ec_py" && ! grep -q 'xrandr_output = ""' "$ec_py"; then
+        sudo sed -i 's/    try:/    xrandr_output = ""\n    try:/' "$ec_py" 2>/dev/null || true
+    fi
+done
 
 # Ensure default wallpaper is set to 'background_for_me.jpg' and cache is fully generated
 if [ -f "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg" ]; then
