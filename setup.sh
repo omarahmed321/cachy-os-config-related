@@ -33,6 +33,12 @@ detect_env() {
     fi
     IS_HYPRLAND="no"
     [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && IS_HYPRLAND="yes"
+    IS_LAPTOP="no"
+    DEVICE_TYPE="Desktop"
+    if ls /sys/class/power_supply/BAT* >/dev/null 2>&1; then
+        IS_LAPTOP="yes"
+        DEVICE_TYPE="Laptop"
+    fi
 }
 
 run_waybar() {
@@ -164,6 +170,45 @@ run_ui_polish() {
     echo -e "${GREEN}[OK] UI Polish (Rofi, Clipboard, GTK, Dolphin) applied!${NC}"
 }
 
+run_gpu_switcher() {
+    if [ "$IS_LAPTOP" != "yes" ]; then
+        echo -e "\n${YELLOW}[i] Desktop detected — laptop hybrid GPU switcher (envycontrol) skipped.${NC}"
+        return 0
+    fi
+    if ! command -v envycontrol >/dev/null 2>&1; then
+        echo -e "${YELLOW}[!] envycontrol not found. Install it first to switch hybrid GPUs.${NC}"
+        return 1
+    fi
+    local cur_mode
+    cur_mode=$(envycontrol --query 2>/dev/null || echo "unknown")
+    echo -e "\n${CYAN}${BOLD}Laptop GPU Mode Switcher (Current: ${cur_mode}):${NC}"
+    echo -e "  1) Hybrid     (AMD desktop + NVIDIA for games & HDMI — recommended)"
+    echo -e "  2) Integrated (AMD only — max battery, disables NVIDIA & HDMI)"
+    echo -e "  3) NVIDIA     (Everything on NVIDIA + SDDM fix)"
+    echo -e "  4) Patch SDDM Xsetup for hybrid AMD+NVIDIA login screen"
+    echo -e "  0) Back"
+    read -rp "Choose: " gchoice
+    case "${gchoice:-0}" in
+        1) sudo envycontrol -s hybrid && echo -e "${GREEN}[OK] Switched to hybrid. Reboot to apply.${NC}" ;;
+        2) sudo envycontrol -s integrated && echo -e "${GREEN}[OK] Switched to integrated. Reboot to apply.${NC}" ;;
+        3)
+            command -v xhost >/dev/null 2>&1 && xhost +SI:localuser:root >/dev/null 2>&1 || true
+            sudo envycontrol -s nvidia --dm sddm
+            command -v xhost >/dev/null 2>&1 && xhost -SI:localuser:root >/dev/null 2>&1 || true
+            echo -e "${GREEN}[OK] Switched to nvidia. Reboot to apply.${NC}"
+            ;;
+        4)
+            if [ -f /usr/share/sddm/scripts/Xsetup ] && ! grep -q "setprovideroutputsource" /usr/share/sddm/scripts/Xsetup; then
+                sudo sed -i '2a xrandr --setprovideroutputsource 1 0 2>/dev/null || true\nxrandr --auto 2>/dev/null || true' /usr/share/sddm/scripts/Xsetup
+                echo -e "${GREEN}[OK] Patched /usr/share/sddm/scripts/Xsetup for hybrid laptops.${NC}"
+            else
+                echo -e "${GREEN}[OK] SDDM Xsetup already patched.${NC}"
+            fi
+            ;;
+        *) ;;
+    esac
+}
+
 run_core_pack() {
     run_waybar
     run_dunst
@@ -186,6 +231,7 @@ dispatch_choice() {
         9) run_fav_preset ;;
         10) run_full_restore ;;
         11) run_ui_polish ;;
+        12) run_gpu_switcher ;;
         a|A) run_core_pack ;;
         q|Q|0) exit 0 ;;
         *) echo -e "${RED}Invalid option: $1${NC}" ;;
@@ -197,7 +243,7 @@ show_menu() {
     echo -e "${CYAN}${BOLD}╔══════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${CYAN}${BOLD}║        CachyOS + Hyprland All-In-One Setup Center            ║${NC}"
     echo -e "${CYAN}${BOLD}╚══════════════════════════════════════════════════════════════╝${NC}"
-    echo -e "${DIM}  User: $USER  |  GPU: $GPU_VENDOR  |  Hyprland Active: $IS_HYPRLAND${NC}\n"
+    echo -e "${DIM}  User: $USER  |  Device: $DEVICE_TYPE  |  GPU: $GPU_VENDOR  |  Hyprland: $IS_HYPRLAND${NC}\n"
 
     echo -e "  ${GREEN}${BOLD}1)${NC}  🎨 Waybar Setup          ${DIM}(Real app icons + sleek workspace pills)${NC}"
     echo -e "  ${GREEN}${BOLD}2)${NC}  🔔 Dunst Notifications   ${DIM}(Borderless frosted glass + Wallbash sync)${NC}"
@@ -210,6 +256,9 @@ show_menu() {
     echo -e "  ${MAGENTA}${BOLD}9)${NC}  ⭐ Omar's Favorite Pack  ${DIM}(Waybar + Dunst + Animations + Wallpaper)${NC}"
     echo -e "  ${YELLOW}${BOLD}10)${NC} 🚀 Full System Restore   ${DIM}(Complete fresh-machine restore_my_setup.sh)${NC}"
     echo -e "  ${GREEN}${BOLD}11)${NC} 🪟 UI Glass & Dolphin    ${DIM}(Rofi glass + Super+V thumbs + GTK/Dolphin)${NC}"
+    if [ "$IS_LAPTOP" = "yes" ]; then
+        echo -e "  ${MAGENTA}${BOLD}12)${NC} 🎮 Laptop GPU Switcher   ${DIM}(Hybrid / Integrated / NVIDIA + SDDM fix)${NC}"
+    fi
     echo ""
     echo -e "  ${GREEN}${BOLD}a)${NC}  🔥 Apply Core Pack       ${DIM}(Runs 1 + 2 + 3 + 4 + 11 automatically)${NC}"
     echo -e "  ${RED}${BOLD}q)${NC}  ❌ Quit"

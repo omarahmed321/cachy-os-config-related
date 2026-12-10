@@ -87,7 +87,7 @@
         "format-disconnected": "󰖪 ",
         "tooltip-format-disconnected": "Disconnected\nLeft-click: Connect Wi-Fi",
         "interval": 3,
-        "on-click": "kitty --class floating_nmtui -e nmtui connect",
+        "on-click": "NEWT_COLORS='root=white,black window=white,black border=green,black listbox=white,black actlistbox=black,green button=black,green actbutton=black,green compactbutton=white,black title=green,black entry=white,black' kitty --class floating_nmtui -e nmtui connect",
         "on-click-right": "nm-connection-editor"
     },
     "bluetooth": {

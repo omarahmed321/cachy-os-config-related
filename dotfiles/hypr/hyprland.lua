@@ -415,6 +415,7 @@ end
 
 hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "rofi" }, blur = true, ignore_alpha = 0.2 })
+hl.window_rule({ match = { class = "^(floating_nmtui)$" }, float = true, size = "720 520", center = true, opacity = "0.88 0.88" })
 hl.layer_rule({ match = { namespace = "notifications" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "swaync-notification-window" }, blur = true, ignore_alpha = 1 })
 hl.layer_rule({ match = { namespace = "swaync-control-center" }, blur = true, ignore_alpha = 1 })
