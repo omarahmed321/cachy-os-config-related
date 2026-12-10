@@ -40,13 +40,17 @@ enable_saver() {
         brightnessctl -d '*kbd*' set 0 >/dev/null 2>&1 || true
     fi
 
-    # 3. Hyprland runtime GPU power savings (60Hz on eDP, disable blur/animations/shadow, enable VFR)
+    # 3. Hyprland runtime GPU power savings (1920x1080 @ scale 1, 60Hz if supported, disable blur/animations/shadow, enable VFR)
     if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1; then
-        local edp_info edp_name edp_w edp_h edp_s
-        edp_info=$(get_laptop_output || true)
-        if [ -n "$edp_info" ]; then
-            read -r edp_name edp_w edp_h edp_s <<< "$edp_info"
-            hyprctl keyword monitor "${edp_name},${edp_w}x${edp_h}@60,0x0,${edp_s}" >/dev/null 2>&1 || true
+        local edp_name modes
+        edp_name=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.name | startswith("eDP")) | .name' | head -n 1)
+        if [ -n "$edp_name" ]; then
+            modes=$(hyprctl monitors -j 2>/dev/null | jq -r ".[] | select(.name==\"$edp_name\") | .availableModes | join(\" \")")
+            if echo "$modes" | grep -q "1920x1080@60"; then
+                hyprctl keyword monitor "${edp_name},1920x1080@60,0x0,1" >/dev/null 2>&1 || true
+            else
+                hyprctl keyword monitor "${edp_name},1920x1080,0x0,1" >/dev/null 2>&1 || true
+            fi
         fi
         hyprctl --batch "\
             keyword decoration:blur:enabled false;\
@@ -56,8 +60,8 @@ enable_saver() {
     fi
 
     touch "$STATE_FILE"
-    echo "[ON] Battery Saver enabled (power-saver profile, 60Hz, blur/anim off, <=35% brightness)"
-    command -v notify-send >/dev/null 2>&1 && notify-send -a "Battery Saver" "Battery Saver ON" "60Hz • power-saver • blur & animations off" || true
+    echo "[ON] Battery Saver enabled (power-saver profile, 1920x1080 @ scale 1, blur/anim off, <=35% brightness)"
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "Battery Saver" "Battery Saver ON" "1920x1080 (1.0x) • power-saver • blur & animations off" || true
 }
 
 disable_saver() {
