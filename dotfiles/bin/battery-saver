@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+#===============================================================================
+#   Dynamic Laptop Battery Saver Toggle (battery-saver)
+#   Zero-sudo instant toggle — saves previous brightness/profile & restores cleanly
+#   Usage: battery-saver [on|off|toggle|status]
+#===============================================================================
+
+STATE_FILE="/tmp/battery-saver.active"
+PREV_BRIGHT_FILE="/tmp/battery-saver.prev_brightness"
+PREV_PROFILE_FILE="/tmp/battery-saver.prev_profile"
+
+is_active() {
+    [ -f "$STATE_FILE" ]
+}
+
+get_laptop_output() {
+    hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.name | startswith("eDP")) | "\(.name) \(.width) \(.height) \(.scale)"' | head -n 1
+}
+
+enable_saver() {
+    # 1. Save & switch CPU power profile to power-saver
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        powerprofilesctl get 2>/dev/null > "$PREV_PROFILE_FILE" || true
+        powerprofilesctl set power-saver 2>/dev/null || true
+    fi
+
+    # 2. Save & lower screen brightness to 35% (only if currently higher)
+    if command -v brightnessctl >/dev/null 2>&1; then
+        local cur_pct
+        cur_pct=$(brightnessctl -m 2>/dev/null | head -n 1 | cut -d, -f4 | tr -d '%')
+        if [ -n "$cur_pct" ]; then
+            echo "$cur_pct" > "$PREV_BRIGHT_FILE"
+            if [ "$cur_pct" -gt 35 ]; then
+                brightnessctl set 35% >/dev/null 2>&1 || true
+            fi
+        fi
+        # Turn off keyboard backlight if present
+        brightnessctl -d '*kbd*' set 0 >/dev/null 2>&1 || true
+    fi
+
+    # 3. Hyprland runtime GPU power savings (60Hz on eDP, disable blur/animations/shadow, enable VFR)
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1; then
+        local edp_info edp_name edp_w edp_h edp_s
+        edp_info=$(get_laptop_output || true)
+        if [ -n "$edp_info" ]; then
+            read -r edp_name edp_w edp_h edp_s <<< "$edp_info"
+            hyprctl keyword monitor "${edp_name},${edp_w}x${edp_h}@60,0x0,${edp_s}" >/dev/null 2>&1 || true
+        fi
+        hyprctl --batch "\
+            keyword decoration:blur:enabled false;\
+            keyword decoration:shadow:enabled false;\
+            keyword animations:enabled false;\
+            keyword misc:vfr true" >/dev/null 2>&1 || true
+    fi
+
+    touch "$STATE_FILE"
+    echo "[ON] Battery Saver enabled (power-saver profile, 60Hz, blur/anim off, <=35% brightness)"
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "Battery Saver" "Battery Saver ON" "60Hz • power-saver • blur & animations off" || true
+}
+
+disable_saver() {
+    # 1. Restore previous CPU power profile (default: balanced)
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        local prev_prof="balanced"
+        [ -f "$PREV_PROFILE_FILE" ] && prev_prof=$(cat "$PREV_PROFILE_FILE" 2>/dev/null || echo "balanced")
+        [ "$prev_prof" = "power-saver" ] && prev_prof="balanced"
+        powerprofilesctl set "$prev_prof" 2>/dev/null || powerprofilesctl set balanced 2>/dev/null || true
+    fi
+
+    # 2. Restore previous screen brightness
+    if command -v brightnessctl >/dev/null 2>&1 && [ -f "$PREV_BRIGHT_FILE" ]; then
+        local prev_b
+        prev_b=$(cat "$PREV_BRIGHT_FILE" 2>/dev/null || true)
+        [ -n "$prev_b" ] && brightnessctl set "${prev_b}%" >/dev/null 2>&1 || true
+    fi
+
+    # 3. Restore Hyprland native refresh rate, blur, and animations cleanly
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1; then
+        hyprctl reload >/dev/null 2>&1 || true
+    fi
+
+    rm -f "$STATE_FILE" "$PREV_BRIGHT_FILE" "$PREV_PROFILE_FILE"
+    echo "[OFF] Battery Saver disabled — full refresh rate, blur & animations restored"
+    command -v notify-send >/dev/null 2>&1 && notify-send -a "Battery Saver" "Battery Saver OFF" "Restored full Hz, blur & animations" || true
+}
+
+show_status() {
+    local state="OFF"
+    is_active && state="ON"
+    local prof="unknown"
+    command -v powerprofilesctl >/dev/null 2>&1 && prof=$(powerprofilesctl get 2>/dev/null || echo "unknown")
+    local hz="unknown"
+    command -v hyprctl >/dev/null 2>&1 && hz=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.name | startswith("eDP")) | "\(.refreshRate | floor)Hz"' | head -n 1)
+    local bright="unknown"
+    command -v brightnessctl >/dev/null 2>&1 && bright=$(brightnessctl -m 2>/dev/null | head -n 1 | cut -d, -f4)
+    echo "Battery Saver: $state  |  Profile: $prof  |  Refresh: ${hz:-n/a}  |  Brightness: ${bright:-n/a}"
+}
+
+ACTION="${1:-toggle}"
+case "$ACTION" in
+    on|enable)   enable_saver ;;
+    off|disable) disable_saver ;;
+    toggle)
+        if is_active; then
+            disable_saver
+        else
+            enable_saver
+        fi
+        ;;
+    status)      show_status ;;
+    *)
+        echo "Usage: battery-saver [on|off|toggle|status]"
+        exit 1
+        ;;
+esac
