@@ -172,31 +172,24 @@ run_ui_polish() {
 
 run_gpu_switcher() {
     if [ "$IS_LAPTOP" != "yes" ]; then
-        echo -e "\n${YELLOW}[i] Desktop detected — laptop hybrid GPU switcher (envycontrol) skipped.${NC}"
+        echo -e "\n${YELLOW}[i] Desktop detected — laptop hybrid GPU switcher skipped.${NC}"
         return 0
     fi
-    if ! command -v envycontrol >/dev/null 2>&1; then
-        echo -e "${YELLOW}[!] envycontrol not found. Install it first to switch hybrid GPUs.${NC}"
-        return 1
-    fi
-    local cur_mode
-    cur_mode=$(envycontrol --query 2>/dev/null || echo "unknown")
-    echo -e "\n${CYAN}${BOLD}Laptop GPU Mode Switcher (Current: ${cur_mode}):${NC}"
-    echo -e "  1) Hybrid     (AMD desktop + NVIDIA for games & HDMI — recommended)"
-    echo -e "  2) Integrated (AMD only — max battery, disables NVIDIA & HDMI)"
-    echo -e "  3) NVIDIA     (Everything on NVIDIA + SDDM fix)"
+    local gpu_cmd="$SCRIPT_DIR/dotfiles/bin/gpu"
+    [ -x "$HOME/.local/share/bin/gpu" ] && gpu_cmd="$HOME/.local/share/bin/gpu"
+    echo ""
+    "$gpu_cmd" status || true
+    echo -e "\n${CYAN}${BOLD}Laptop GPU Mode Switcher:${NC}"
+    echo -e "  1) Hybrid     (iGPU desktop + dGPU for games & HDMI — recommended)"
+    echo -e "  2) Integrated (iGPU only — max battery)"
+    echo -e "  3) NVIDIA     (Dedicated GPU + auto-detected DM fix)"
     echo -e "  4) Patch SDDM Xsetup for hybrid AMD+NVIDIA login screen"
     echo -e "  0) Back"
     read -rp "Choose: " gchoice
     case "${gchoice:-0}" in
-        1) sudo envycontrol -s hybrid && echo -e "${GREEN}[OK] Switched to hybrid. Reboot to apply.${NC}" ;;
-        2) sudo envycontrol -s integrated && echo -e "${GREEN}[OK] Switched to integrated. Reboot to apply.${NC}" ;;
-        3)
-            command -v xhost >/dev/null 2>&1 && xhost +SI:localuser:root >/dev/null 2>&1 || true
-            sudo DISPLAY="${DISPLAY:-:0}" envycontrol -s nvidia --dm sddm
-            command -v xhost >/dev/null 2>&1 && xhost -SI:localuser:root >/dev/null 2>&1 || true
-            echo -e "${GREEN}[OK] Switched to nvidia. Reboot to apply.${NC}"
-            ;;
+        1) "$gpu_cmd" hybrid ;;
+        2) "$gpu_cmd" integrated ;;
+        3) "$gpu_cmd" nvidia ;;
         4)
             if [ -f /usr/share/sddm/scripts/Xsetup ] && ! grep -q "setprovideroutputsource" /usr/share/sddm/scripts/Xsetup; then
                 sudo sed -i '2a xrandr --setprovideroutputsource 1 0 2>/dev/null || true\nxrandr --auto 2>/dev/null || true' /usr/share/sddm/scripts/Xsetup

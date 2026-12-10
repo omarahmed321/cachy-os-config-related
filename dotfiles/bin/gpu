@@ -2,12 +2,56 @@
 set -euo pipefail
 
 #===============================================================================
-#   Clean Hybrid Laptop GPU Switcher Wrapper (gpu)
-#   Avoids envycontrol's XWayland xrandr/UnboundLocalError crash & fixes SDDM
-#   Usage: gpu [status|hybrid|integrated|nvidia] [--reboot]
+#   Universal Dynamic GPU Switcher (gpu)
+#   Auto-detects:
+#     • Machine type (Hybrid Laptop vs Single-GPU / Desktop)
+#     • Installed GPU switcher (envycontrol / supergfxctl / optimus-manager)
+#     • Active Display Manager (sddm / gdm / lightdm) via systemd
+#     • XWayland xhost workaround when needed for envycontrol
+#   Usage: gpu <status|hybrid|integrated|nvidia> [--reboot]
 #===============================================================================
 
-ENVY_BIN="$(command -v envycontrol || echo "$HOME/.local/bin/envycontrol")"
+detect_gpus() {
+    HAS_NVIDIA="no"
+    HAS_IGPU="no"
+    if command -v lspci >/dev/null 2>&1; then
+        lspci | grep -qiE "VGA.*NVIDIA|3D.*NVIDIA" && HAS_NVIDIA="yes"
+        lspci | grep -qiE "VGA.*(AMD|ATI|Intel)|Display.*(AMD|ATI|Intel)" && HAS_IGPU="yes"
+    fi
+    IS_LAPTOP="no"
+    ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && IS_LAPTOP="yes"
+}
+
+detect_dm() {
+    DM_NAME=""
+    if [ -L /etc/systemd/system/display-manager.service ]; then
+        local target
+        target=$(basename "$(readlink -f /etc/systemd/system/display-manager.service)")
+        case "$target" in
+            sddm*)    DM_NAME="sddm" ;;
+            gdm*)     DM_NAME="gdm" ;;
+            lightdm*) DM_NAME="lightdm" ;;
+        esac
+    fi
+}
+
+detect_tool() {
+    GPU_TOOL=""
+    GPU_BIN=""
+    if command -v envycontrol >/dev/null 2>&1; then
+        GPU_TOOL="envycontrol"
+        GPU_BIN="$(command -v envycontrol)"
+    elif [ -x "$HOME/.local/bin/envycontrol" ]; then
+        GPU_TOOL="envycontrol"
+        GPU_BIN="$HOME/.local/bin/envycontrol"
+    elif command -v supergfxctl >/dev/null 2>&1; then
+        GPU_TOOL="supergfxctl"
+        GPU_BIN="$(command -v supergfxctl)"
+    elif command -v optimus-manager >/dev/null 2>&1; then
+        GPU_TOOL="optimus-manager"
+        GPU_BIN="$(command -v optimus-manager)"
+    fi
+}
 
 usage() {
     echo "Usage: gpu <status|hybrid|integrated|nvidia> [--reboot]"
@@ -18,31 +62,66 @@ usage() {
 MODE="$1"
 DO_REBOOT="${2:-}"
 
+detect_gpus
+detect_dm
+detect_tool
+
 case "$MODE" in
     status|query|-q)
-        echo -n "GPU Mode: "
-        "$ENVY_BIN" --query
+        echo "Device: $([ "$IS_LAPTOP" = "yes" ] && echo "Laptop" || echo "Desktop")  |  NVIDIA: $HAS_NVIDIA  |  iGPU: $HAS_IGPU  |  DM: ${DM_NAME:-none}  |  Tool: ${GPU_TOOL:-none}"
+        if [ "$GPU_TOOL" = "envycontrol" ]; then
+            echo -n "Current Mode: "
+            "$GPU_BIN" --query
+        elif [ "$GPU_TOOL" = "supergfxctl" ]; then
+            echo -n "Current Mode: "
+            "$GPU_BIN" -g
+        elif [ "$GPU_TOOL" = "optimus-manager" ]; then
+            "$GPU_BIN" --print-mode
+        fi
         command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi --query-gpu=name,temperature.gpu,utilization.gpu,power.draw,memory.used --format=csv,noheader 2>/dev/null || true
         exit 0
         ;;
-    hybrid)
-        sudo "$ENVY_BIN" -s hybrid
-        ;;
-    integrated)
-        sudo "$ENVY_BIN" -s integrated
-        ;;
-    nvidia)
-        # Grant root temporary XWayland access so envycontrol's xrandr probe never crashes
-        command -v xhost >/dev/null 2>&1 && xhost +SI:localuser:root >/dev/null 2>&1 || true
-        sudo DISPLAY="${DISPLAY:-:0}" "$ENVY_BIN" -s nvidia --dm sddm
-        command -v xhost >/dev/null 2>&1 && xhost -SI:localuser:root >/dev/null 2>&1 || true
+    hybrid|integrated|nvidia)
+        if [ "$IS_LAPTOP" != "yes" ] && [ "$HAS_IGPU" != "yes" ]; then
+            echo "[i] Single-GPU desktop detected — no hybrid GPU switching needed."
+            exit 0
+        fi
+        if [ -z "$GPU_TOOL" ]; then
+            echo "[!] No GPU switcher found (envycontrol / supergfxctl / optimus-manager)."
+            echo "    Install one first, e.g.: yay -S envycontrol"
+            exit 1
+        fi
+
+        case "$GPU_TOOL" in
+            envycontrol)
+                if [ "$MODE" = "nvidia" ]; then
+                    local_dm_args=()
+                    [ -n "$DM_NAME" ] && local_dm_args=(--dm "$DM_NAME")
+                    command -v xhost >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ] && xhost +SI:localuser:root >/dev/null 2>&1 || true
+                    sudo DISPLAY="${DISPLAY:-:0}" "$GPU_BIN" -s nvidia "${local_dm_args[@]}"
+                    command -v xhost >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ] && xhost -SI:localuser:root >/dev/null 2>&1 || true
+                else
+                    sudo "$GPU_BIN" -s "$MODE"
+                fi
+                ;;
+            supergfxctl)
+                case "$MODE" in
+                    hybrid)     "$GPU_BIN" -m Hybrid ;;
+                    integrated) "$GPU_BIN" -m Integrated ;;
+                    nvidia)     "$GPU_BIN" -m AsusMuxDgpu 2>/dev/null || "$GPU_BIN" -m Hybrid ;;
+                esac
+                ;;
+            optimus-manager)
+                "$GPU_BIN" --switch "$MODE" --no-confirm
+                ;;
+        esac
         ;;
     *)
         usage
         ;;
 esac
 
-echo "[OK] Switched GPU mode to: $MODE"
+echo "[OK] Switched GPU mode to: $MODE (via $GPU_TOOL)"
 if [ "$DO_REBOOT" = "--reboot" ] || [ "$DO_REBOOT" = "-r" ]; then
     reboot
 else
