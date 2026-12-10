@@ -6174,6 +6174,10 @@ sudo tee /usr/share/sddm/scripts/Xsetup >/dev/null << 'XSEOF'
 #!/bin/sh
 # Xsetup - run as root before the login dialog appears
 
+# 0. Link secondary iGPU outputs (AMD/Intel) to NVIDIA primary on hybrid laptops so SDDM never shows a black screen
+xrandr --setprovideroutputsource 1 0 2>/dev/null || true
+xrandr --auto 2>/dev/null || true
+
 # 1. Configure monitors dynamically (keep primary monitor and position secondary screens)
 CONNECTED_MONITORS=$(xrandr | grep " connected" | awk '{print $1}')
 MONITOR_COUNT=$(echo "$CONNECTED_MONITORS" | wc -l)

@@ -100,6 +100,10 @@ CompositorCommand=kwin_wayland --drm --output-order {target_screen}
         xsetup_content = """#!/bin/sh
 # Xsetup - run as root before the login dialog appears
 
+# Link secondary iGPU outputs (AMD/Intel) to NVIDIA primary on hybrid laptops so SDDM never shows a black screen
+xrandr --setprovideroutputsource 1 0 2>/dev/null || true
+xrandr --auto 2>/dev/null || true
+
 CONNECTED_MONITORS=$(xrandr | grep " connected" | awk '{print $1}')
 MONITOR_COUNT=$(echo "$CONNECTED_MONITORS" | wc -l)
 if [ "$MONITOR_COUNT" -gt 1 ]; then
