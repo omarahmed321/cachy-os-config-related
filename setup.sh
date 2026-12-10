@@ -126,11 +126,14 @@ run_full_restore() {
 
 run_ui_polish() {
     echo -e "\n${CYAN}${BOLD}[+] Applying UI Polish (Rofi Glass, Super+V Thumbnails, GTK/Kvantum Glass Menus, Dolphin)...${NC}"
-    # 1. Super+V Clipboard (fractional scale fix + real image thumbnails)
-    if [ -f "$SCRIPT_DIR/dotfiles/bin/cliphist.sh" ]; then
+    # 1. Fixed HyDE helper scripts (fractional scale safe cliphist, wallpaper/theme/logout selectors)
+    if [ -d "$SCRIPT_DIR/dotfiles/bin" ]; then
         mkdir -p "$HOME/.local/share/bin"
-        cp -f "$SCRIPT_DIR/dotfiles/bin/cliphist.sh" "$HOME/.local/share/bin/cliphist.sh"
-        chmod +x "$HOME/.local/share/bin/cliphist.sh"
+        for f in "$SCRIPT_DIR/dotfiles/bin/"*; do
+            [ -f "$f" ] || continue
+            cp -f "$f" "$HOME/.local/share/bin/$(basename "$f")"
+            chmod +x "$HOME/.local/share/bin/$(basename "$f")"
+        done
     fi
     # 2. Rofi frosted glass (no hardcoded dark leaf wallpaper)
     if [ -d "$SCRIPT_DIR/dotfiles/rofi" ]; then
