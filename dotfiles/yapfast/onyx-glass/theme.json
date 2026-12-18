@@ -2,8 +2,8 @@
   "theme_api": 1,
   "id": "io.github.omarahmed321.onyx-glass",
   "name": "Onyx Glass",
-  "version": "1.0.0",
-  "description": "Deep pitch-black Discord Onyx palette with clean translucent glass surfaces.",
+  "version": "1.1.0",
+  "description": "True pitch-black Discord Onyx palette built on Void with crisp dark dividers and blurple accents.",
   "authors": ["omarahmed321"],
   "license": "MIT",
   "shape": {
@@ -19,36 +19,48 @@
     "toast": { "radius": 10 },
     "scrollbar": { "radius": 2, "width": 3, "hover_width": 6 }
   },
-  "art": {
-    "glass": {
-      "surfaces": ["menu", "dialog", "picker", "popout"],
-      "blur": 14,
-      "opacity": 0.88,
-      "highlight": "#ffffff18",
-      "gap": 0,
-      "rim": { "colour": "#ffffff14", "width": 1 }
-    }
-  },
   "variants": {
     "dark": {
-      "base": "yap",
+      "base": "void",
       "colours": {
-        "rail": "#060709eb",
-        "sidebar": "#0a0b0ee8",
-        "chat": "#0c0d10e3",
-        "account": "#090a0df0",
-        "actions": "#14161cf2",
-        "actions-hover": "#1e212bf2",
+        "rail": "#000000",
+        "sidebar": "#050507",
+        "chat": "#070709",
+        "members": "#050507",
+        "account": "#040406",
+        "panel": "#09090c",
+        "raised": "#0e0e12",
+        "composer": "#0b0b0f",
+        "field": "#08080b",
+        "menu": "#08080c",
+        "tooltip": "#040406",
+        "embed": "#0a0a0e",
+        "code": "#0a0a0e",
+        "actions": "#0f1015",
+        "actions-hover": "#1a1b22",
+        "secondary": "#b5bac1",
+        "pill": "#181920",
+        "row-hover": "#14151b",
+        "row-selected": "#1c1d26",
+        "row-selected-text": "#ffffff",
+        "hover": "#14151b",
+        "active": "#1e202a",
+        "line": "#18191f",
+        "outline": "#22232c",
+        "text": "#f2f3f5",
+        "muted": "#949ba4",
+        "faint": "#6d727c",
         "accent": "#5865f2",
-        "accent-hover": "#6b77f5",
+        "accent-hover": "#4752c4",
         "on-accent": "#ffffff",
         "accent-text": "#8ea1ff",
+        "link": "#00a8fc",
+        "mention-chip": "#9aa8ff",
         "selection": "#5865f255",
-        "row-selected-text": "#f2f3f5",
         "card-button": "#00000088",
-        "card-button-hover": "#000000bb",
+        "card-button-hover": "#000000cc",
         "card-button-icon": "#ffffff",
-        "mention-chip": "#8ea1ff"
+        "scrollbar": "#23242c"
       }
     }
   }
