@@ -3,7 +3,8 @@
   "window.menuBarVisibility": "classic",
   "workbench.statusBar.visible": true,
   "editor.fontSize": 12,
-  "editor.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
+  "editor.fontFamily": "'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
+  "editor.fontLigatures": true,
   "security.workspace.trust.untrustedFiles": "newWindow",
   "security.workspace.trust.startupPrompt": "never",
   "security.workspace.trust.enabled": false,
@@ -11,7 +12,7 @@
   "terminal.external.linuxExec": "kitty",
   "terminal.explorerKind": "both",
   "terminal.sourceControlRepositoriesKind": "both",
-  "terminal.integrated.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
+  "terminal.integrated.fontFamily": "'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
   "telemetry.telemetryLevel": "off",
   "emmet.includeLanguages": {
     "javascript": "javascriptreact",

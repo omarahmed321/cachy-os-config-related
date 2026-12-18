@@ -5,9 +5,9 @@
   "workbench.iconTheme": "material-icon-theme",
 
   "editor.fontSize": 13,
-  "editor.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
+  "editor.fontFamily": "'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
   "editor.fontLigatures": true,
-  "terminal.integrated.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
+  "terminal.integrated.fontFamily": "'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
 
   "editor.cursorSmoothCaretAnimation": "on",
   "editor.cursorBlinking": "smooth",

@@ -272,7 +272,7 @@ REQUIRED_PACKAGES=(
     hyprland waybar dunst rofi kitty firefox zen-browser-bin yapfast-bin code dolphin ark yazi 7zip resvg zoxide sddm-astronaut-theme trash-cli libreoffice-fresh btop nwg-displays
     swaylock-effects-git wlogout cliphist hyprpicker hyprsunset hyprlock
     grimblast-git slurp swappy jq polkit-kde-agent eza awesome-terminal-fonts
-    ttf-meslo-nerd ttf-jetbrains-mono-nerd blueman bluez bluez-utils
+    ttf-meslo-nerd ttf-jetbrains-mono-nerd maplemono-nf blueman bluez bluez-utils
     network-manager-applet brightnessctl pamixer playerctl udiskie
     nwg-look kvantum kvantum-qt5 qt5ct qt6ct qt5-wayland qt6-wayland qt6-5compat qt6-virtualkeyboard qt6-multimedia
     awww parallel pacman-contrib imagemagick ffmpegthumbs kde-cli-tools xdg-utils vim
@@ -2286,7 +2286,8 @@ cat << 'EOF' > "$HOME/.config/Code/User/settings.json"
   "window.menuBarVisibility": "classic",
   "workbench.statusBar.visible": true,
   "editor.fontSize": 12,
-  "editor.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
+  "editor.fontFamily": "'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
+  "editor.fontLigatures": true,
   "security.workspace.trust.untrustedFiles": "newWindow",
   "security.workspace.trust.startupPrompt": "never",
   "security.workspace.trust.enabled": false,
@@ -2294,7 +2295,7 @@ cat << 'EOF' > "$HOME/.config/Code/User/settings.json"
   "terminal.external.linuxExec": "kitty",
   "terminal.explorerKind": "both",
   "terminal.sourceControlRepositoriesKind": "both",
-  "terminal.integrated.fontFamily": "'JetBrainsMono Nerd Font', 'monospace'",
+  "terminal.integrated.fontFamily": "'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
   "telemetry.telemetryLevel": "off",
   "emmet.includeLanguages": {
     "javascript": "javascriptreact",
