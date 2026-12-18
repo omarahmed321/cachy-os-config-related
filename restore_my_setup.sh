@@ -2709,7 +2709,8 @@ decoration {
     rounding = 8
 }
 
-windowrule = opacity 0.80 0.80, match:class ^(antigravity)$
+windowrule = opacity 0.80 0.80, match:class ^([Aa]ntigravity|antigravity-app|antigravity-ide)$
+windowrule = opacity 0.80 0.80, match:class ^(com.anthropic.Claude|[Cc]laude|claude-desktop)$
 
 misc {
     vrr = 0
@@ -2982,6 +2983,9 @@ windowrule = opacity 0.80 0.80, match:class ^(WebCord)$ # WebCord-Electron
 windowrule = opacity 0.80 0.80, match:class ^(ArmCord)$ # ArmCord-Electron
 windowrule = opacity 0.80 0.80, match:class ^(io.github.yapfast.Yapfast)$ # Yapfast
 windowrule = opacity 0.80 0.80, match:class ^([Yy]apfast)$ # Yapfast
+windowrule = opacity 0.80 0.80, match:class ^(com.anthropic.Claude)$ # Claude Desktop
+windowrule = opacity 0.80 0.80, match:class ^([Cc]laude|claude-desktop)$ # Claude Desktop
+windowrule = opacity 0.80 0.80, match:class ^([Aa]ntigravity|antigravity-app|antigravity-ide)$ # Antigravity
 windowrule = opacity 0.80 0.80, match:class ^(app.drey.Warp)$ # Warp-Gtk
 windowrule = opacity 0.80 0.80, match:class ^(net.davidotek.pupgui2)$ # ProtonUp-Qt
 windowrule = opacity 0.80 0.80, match:class ^(yad)$ # Protontricks-Gtk
@@ -3845,7 +3849,9 @@ local opacity80 = {
     "ArmCord", "io.github.yapfast.Yapfast", "[Yy]apfast", "app.drey.Warp", "net.davidotek.pupgui2", "yad", "Signal",
     "io.github.alainm23.planify", "io.gitlab.theevilskeleton.Upscaler",
     "com.github.unrud.VideoDownloader", "io.gitlab.adhami3310.Impression",
-    "io.missioncenter.MissionCenter", "io.github.flattool.Warehouse", "antigravity"
+    "io.missioncenter.MissionCenter", "io.github.flattool.Warehouse",
+    "[Aa]ntigravity", "antigravity-app", "antigravity-ide",
+    "com.anthropic.Claude", "[Cc]laude", "claude-desktop"
 }
 for _, c in ipairs(opacity80) do
     hl.window_rule({ match = { class = "^(" .. c .. ")$" }, opacity = "0.80 0.80" })

@@ -373,7 +373,9 @@ local opacity80 = {
     "ArmCord", "io.github.yapfast.Yapfast", "[Yy]apfast", "app.drey.Warp", "net.davidotek.pupgui2", "yad", "Signal",
     "io.github.alainm23.planify", "io.gitlab.theevilskeleton.Upscaler",
     "com.github.unrud.VideoDownloader", "io.gitlab.adhami3310.Impression",
-    "io.missioncenter.MissionCenter", "io.github.flattool.Warehouse", "antigravity"
+    "io.missioncenter.MissionCenter", "io.github.flattool.Warehouse",
+    "[Aa]ntigravity", "antigravity-app", "antigravity-ide",
+    "com.anthropic.Claude", "[Cc]laude", "claude-desktop"
 }
 for _, c in ipairs(opacity80) do
     hl.window_rule({ match = { class = "^(" .. c .. ")$" }, opacity = "0.80 0.80" })
