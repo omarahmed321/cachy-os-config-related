@@ -1,0 +1,55 @@
+{
+  "theme_api": 1,
+  "id": "io.github.omarahmed321.onyx-glass",
+  "name": "Onyx Glass",
+  "version": "1.0.0",
+  "description": "Deep pitch-black Discord Onyx palette with clean translucent glass surfaces.",
+  "authors": ["omarahmed321"],
+  "license": "MIT",
+  "shape": {
+    "button": { "radius": 8 },
+    "field": { "radius": 8 },
+    "composer": { "radius": 10 },
+    "card": { "radius": 12, "inset_top": 0 },
+    "menu": { "radius": 10 },
+    "dialog": { "radius": 12 },
+    "row": { "radius": 6 },
+    "popout": { "radius": 12 },
+    "picker": { "radius": 12 },
+    "toast": { "radius": 10 },
+    "scrollbar": { "radius": 2, "width": 3, "hover_width": 6 }
+  },
+  "art": {
+    "glass": {
+      "surfaces": ["menu", "dialog", "picker", "popout"],
+      "blur": 14,
+      "opacity": 0.88,
+      "highlight": "#ffffff18",
+      "gap": 0,
+      "rim": { "colour": "#ffffff14", "width": 1 }
+    }
+  },
+  "variants": {
+    "dark": {
+      "base": "yap",
+      "colours": {
+        "rail": "#060709eb",
+        "sidebar": "#0a0b0ee8",
+        "chat": "#0c0d10e3",
+        "account": "#090a0df0",
+        "actions": "#14161cf2",
+        "actions-hover": "#1e212bf2",
+        "accent": "#5865f2",
+        "accent-hover": "#6b77f5",
+        "on-accent": "#ffffff",
+        "accent-text": "#8ea1ff",
+        "selection": "#5865f255",
+        "row-selected-text": "#f2f3f5",
+        "card-button": "#00000088",
+        "card-button-hover": "#000000bb",
+        "card-button-icon": "#ffffff",
+        "mention-chip": "#8ea1ff"
+      }
+    }
+  }
+}

@@ -64,11 +64,11 @@ run_dunst() {
 }
 
 run_animations() {
-    echo -e "\n${CYAN}${BOLD}[+] Applying Smooth Hyprland Animations (Silky Workspace Slide)...${NC}"
+    echo -e "\n${CYAN}${BOLD}[+] Applying Smooth Zero-Lag Hyprland Animations...${NC}"
     bash "$SCRIPT_DIR/setup-animations.sh"
     if [ -f "$HOME/.config/hypr/userprefs.conf" ]; then
-        sed -i 's/bezier = silky, .*/bezier = silky, 0.16, 1, 0.3, 1/' "$HOME/.config/hypr/userprefs.conf" || true
-        sed -i 's/animation = workspaces, 1, [0-9.]*, silky, slide/animation = workspaces, 1, 4.2, silky, slide/' "$HOME/.config/hypr/userprefs.conf" || true
+        sed -i 's/bezier = silky, .*/bezier = silky, 0.12, 0.96, 0.20, 1.0/' "$HOME/.config/hypr/userprefs.conf" || true
+        sed -i 's/animation = workspaces, 1, [0-9.]*, silky, slide/animation = workspaces, 1, 2.2, silky, slide/' "$HOME/.config/hypr/userprefs.conf" || true
     fi
     [ "$IS_HYPRLAND" = "yes" ] && hyprctl reload >/dev/null 2>&1 || true
     echo -e "${GREEN}[OK] Smooth animations applied.${NC}"

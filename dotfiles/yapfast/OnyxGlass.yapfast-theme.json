@@ -1,0 +1,23 @@
+{
+  "format": "yapfast-theme",
+  "version": 1,
+  "name": "Onyx Glass",
+  "base": "yap",
+  "dark": {
+    "colours": {
+      "rail": "#060709eb",
+      "sidebar": "#0a0b0ee8",
+      "chat": "#0c0d10e3",
+      "account": "#090a0df0",
+      "actions": "#14161cf2",
+      "actions-hover": "#1e212bf2",
+      "accent": "#5865f2",
+      "accent-hover": "#6b77f5",
+      "on-accent": "#ffffff",
+      "accent-text": "#8ea1ff",
+      "selection": "#5865f255",
+      "row-selected-text": "#f2f3f5",
+      "mention-chip": "#8ea1ff"
+    }
+  }
+}

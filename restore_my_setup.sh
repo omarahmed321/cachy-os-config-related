@@ -2470,6 +2470,12 @@ if [ -f "$SCRIPT_DIR/setup-animations.sh" ]; then
     bash "$SCRIPT_DIR/setup-animations.sh" || true
 fi
 
+# Install Yapfast Onyx Glass theme automatically if yapfast is installed
+if command -v yapfast >/dev/null 2>&1 && [ -d "$SCRIPT_DIR/dotfiles/yapfast/onyx-glass" ]; then
+    echo -e "${CYAN}Installing Yapfast Onyx Glass theme...${NC}"
+    yapfast theme install "$SCRIPT_DIR/dotfiles/yapfast/onyx-glass" >/dev/null 2>&1 || true
+fi
+
 # Apply Omar's borderless frosted glass Dunst notifications (Wallbash synced)
 if [ -f "$SCRIPT_DIR/setup-notifications-theme.py" ]; then
     echo -e "${CYAN}Applying borderless frosted glass Dunst notifications...${NC}"
@@ -3580,7 +3586,7 @@ hl.config({
             passes = 2,
             new_optimizations = true,
             ignore_opacity = true,
-            xray = false,
+            xray = true,
             special = true,
             brightness = 1.18,
             contrast = 0.92,
@@ -5626,6 +5632,12 @@ fi
 if [ -f "$SCRIPT_DIR/setup-animations.sh" ]; then
     echo -e "${CYAN}Applying silky 240Hz animations...${NC}"
     bash "$SCRIPT_DIR/setup-animations.sh" || true
+fi
+
+# Install Yapfast Onyx Glass theme automatically if yapfast is installed
+if command -v yapfast >/dev/null 2>&1 && [ -d "$SCRIPT_DIR/dotfiles/yapfast/onyx-glass" ]; then
+    echo -e "${CYAN}Installing Yapfast Onyx Glass theme...${NC}"
+    yapfast theme install "$SCRIPT_DIR/dotfiles/yapfast/onyx-glass" >/dev/null 2>&1 || true
 fi
 
 # Apply Omar's borderless frosted glass Dunst notifications (Wallbash synced)

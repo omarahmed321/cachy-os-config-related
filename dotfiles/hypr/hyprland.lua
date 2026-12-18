@@ -114,7 +114,7 @@ hl.config({
             passes = 2,
             new_optimizations = true,
             ignore_opacity = true,
-            xray = false,
+            xray = true,
             special = true,
             brightness = 1.18,
             contrast = 0.92,
