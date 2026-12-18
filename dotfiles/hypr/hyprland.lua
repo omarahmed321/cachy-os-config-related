@@ -425,6 +425,11 @@ for _, t in ipairs({ "Open", "Choose Files", "Save As", "Confirm to replace file
     hl.window_rule({ match = { title = "^(" .. t .. ")$" }, float = true })
 end
 
+hl.window_rule({
+    name = "suppress-maximize-events",
+    match = { class = ".*" },
+    suppress_event = "maximize",
+})
 hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "rofi" }, blur = true, ignore_alpha = 0.2 })
 hl.window_rule({ match = { class = "^(floating_nmtui)$" }, float = true, size = "720 520", center = true, opacity = "0.88 0.88" })
@@ -535,13 +540,88 @@ hl.bind(mainMod .. " + SHIFT + Down", hl.dsp.window.resize({ x = 0, y = 30 }), {
 hl.bind(mainMod .. " + CONTROL + ALT + Right", hl.dsp.window.move({ workspace = "r+1" }))
 hl.bind(mainMod .. " + CONTROL + ALT + Left", hl.dsp.window.move({ workspace = "r-1" }))
 
+local function findMonitorInDir(cur, dir)
+    if not cur then return nil end
+    local mons = hl.get_monitors() or {}
+    local best, bestScore = nil, math.huge
+    local sc = (cur.scale and cur.scale > 0) and cur.scale or 1
+    local curW = ((cur.transform == 1 or cur.transform == 3) and cur.height or cur.width) / sc
+    local curH = ((cur.transform == 1 or cur.transform == 3) and cur.width or cur.height) / sc
+    local cx, cy = cur.x + curW / 2, cur.y + curH / 2
+    for _, m in ipairs(mons) do
+        if m.id ~= cur.id then
+            local msc = (m.scale and m.scale > 0) and m.scale or 1
+            local mw = ((m.transform == 1 or m.transform == 3) and m.height or m.width) / msc
+            local mh = ((m.transform == 1 or m.transform == 3) and m.width or m.height) / msc
+            local mx, my = m.x + mw / 2, m.y + mh / 2
+            local mdx, mdy = mx - cx, my - cy
+            local match, primary, secondary = false, 0, 0
+            if dir == "l" and mdx < -10 then
+                match, primary, secondary = true, -mdx, math.abs(mdy)
+            elseif dir == "r" and mdx > 10 then
+                match, primary, secondary = true, mdx, math.abs(mdy)
+            elseif dir == "u" and mdy < -10 then
+                match, primary, secondary = true, -mdy, math.abs(mdx)
+            elseif dir == "d" and mdy > 10 then
+                match, primary, secondary = true, mdy, math.abs(mdx)
+            end
+            if match then
+                local score = primary + secondary * 0.25
+                if score < bestScore then
+                    bestScore = score
+                    best = m
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function moveToMonitorDir(dir)
+    local w = hl.get_active_window()
+    local beforeMon = w and w.monitor and w.monitor.id
+    local res = hl.dispatch(hl.dsp.window.move({ monitor = dir }))
+    w = hl.get_active_window()
+    local afterMon = w and w.monitor and w.monitor.id
+    if (not res or not res.ok) or (beforeMon ~= nil and afterMon == beforeMon) then
+        local curMon = (w and w.monitor) or hl.get_active_monitor()
+        local target = findMonitorInDir(curMon, dir)
+        if target then
+            hl.dispatch(hl.dsp.window.move({ monitor = target.name }))
+        end
+    end
+end
+
 local function moveActiveDir(dx, dy, dir)
     return function()
         local w = hl.get_active_window()
-        if w and w.floating then
-            hl.dispatch(hl.dsp.window.move({ exact = false, x = dx, y = dy }))
-        else
-            hl.dispatch(hl.dsp.window.move({ direction = dir }))
+        if not w then return end
+        if w.floating then
+            hl.dispatch(hl.dsp.window.move({ x = dx, y = dy, relative = true }))
+            return
+        end
+        if w.fullscreen and w.fullscreen ~= 0 then
+            moveToMonitorDir(dir)
+            return
+        end
+        local beforeMon = w.monitor and w.monitor.id
+        local beforeWs = w.workspace and w.workspace.id
+        local beforeX = w.at and w.at.x
+        local beforeY = w.at and w.at.y
+        hl.dispatch(hl.dsp.window.move({ direction = dir }))
+        local w2 = hl.get_active_window()
+        local moved = false
+        if w2 then
+            local afterMon = w2.monitor and w2.monitor.id
+            local afterWs = w2.workspace and w2.workspace.id
+            local afterX = w2.at and w2.at.x
+            local afterY = w2.at and w2.at.y
+            if afterMon ~= beforeMon or afterWs ~= beforeWs or afterX ~= beforeX or afterY ~= beforeY then
+                moved = true
+            end
+        end
+        if not moved then
+            moveToMonitorDir(dir)
         end
     end
 end

@@ -3897,6 +3897,11 @@ for _, t in ipairs({ "Open", "Choose Files", "Save As", "Confirm to replace file
     hl.window_rule({ match = { title = "^(" .. t .. ")$" }, float = true })
 end
 
+hl.window_rule({
+    name = "suppress-maximize-events",
+    match = { class = ".*" },
+    suppress_event = "maximize",
+})
 hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.05 })
 hl.layer_rule({ match = { namespace = "rofi" }, blur = true, ignore_alpha = 0.2 })
 hl.window_rule({ match = { class = "^(floating_nmtui)$" }, float = true, size = "720 520", center = true, opacity = "0.88 0.88" })
@@ -4007,13 +4012,88 @@ hl.bind(mainMod .. " + SHIFT + Down", hl.dsp.window.resize({ x = 0, y = 30 }), {
 hl.bind(mainMod .. " + CONTROL + ALT + Right", hl.dsp.window.move({ workspace = "r+1" }))
 hl.bind(mainMod .. " + CONTROL + ALT + Left", hl.dsp.window.move({ workspace = "r-1" }))
 
+local function findMonitorInDir(cur, dir)
+    if not cur then return nil end
+    local mons = hl.get_monitors() or {}
+    local best, bestScore = nil, math.huge
+    local sc = (cur.scale and cur.scale > 0) and cur.scale or 1
+    local curW = ((cur.transform == 1 or cur.transform == 3) and cur.height or cur.width) / sc
+    local curH = ((cur.transform == 1 or cur.transform == 3) and cur.width or cur.height) / sc
+    local cx, cy = cur.x + curW / 2, cur.y + curH / 2
+    for _, m in ipairs(mons) do
+        if m.id ~= cur.id then
+            local msc = (m.scale and m.scale > 0) and m.scale or 1
+            local mw = ((m.transform == 1 or m.transform == 3) and m.height or m.width) / msc
+            local mh = ((m.transform == 1 or m.transform == 3) and m.width or m.height) / msc
+            local mx, my = m.x + mw / 2, m.y + mh / 2
+            local mdx, mdy = mx - cx, my - cy
+            local match, primary, secondary = false, 0, 0
+            if dir == "l" and mdx < -10 then
+                match, primary, secondary = true, -mdx, math.abs(mdy)
+            elseif dir == "r" and mdx > 10 then
+                match, primary, secondary = true, mdx, math.abs(mdy)
+            elseif dir == "u" and mdy < -10 then
+                match, primary, secondary = true, -mdy, math.abs(mdx)
+            elseif dir == "d" and mdy > 10 then
+                match, primary, secondary = true, mdy, math.abs(mdx)
+            end
+            if match then
+                local score = primary + secondary * 0.25
+                if score < bestScore then
+                    bestScore = score
+                    best = m
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function moveToMonitorDir(dir)
+    local w = hl.get_active_window()
+    local beforeMon = w and w.monitor and w.monitor.id
+    local res = hl.dispatch(hl.dsp.window.move({ monitor = dir }))
+    w = hl.get_active_window()
+    local afterMon = w and w.monitor and w.monitor.id
+    if (not res or not res.ok) or (beforeMon ~= nil and afterMon == beforeMon) then
+        local curMon = (w and w.monitor) or hl.get_active_monitor()
+        local target = findMonitorInDir(curMon, dir)
+        if target then
+            hl.dispatch(hl.dsp.window.move({ monitor = target.name }))
+        end
+    end
+end
+
 local function moveActiveDir(dx, dy, dir)
     return function()
         local w = hl.get_active_window()
-        if w and w.floating then
-            hl.dispatch(hl.dsp.window.move({ exact = false, x = dx, y = dy }))
-        else
-            hl.dispatch(hl.dsp.window.move({ direction = dir }))
+        if not w then return end
+        if w.floating then
+            hl.dispatch(hl.dsp.window.move({ x = dx, y = dy, relative = true }))
+            return
+        end
+        if w.fullscreen and w.fullscreen ~= 0 then
+            moveToMonitorDir(dir)
+            return
+        end
+        local beforeMon = w.monitor and w.monitor.id
+        local beforeWs = w.workspace and w.workspace.id
+        local beforeX = w.at and w.at.x
+        local beforeY = w.at and w.at.y
+        hl.dispatch(hl.dsp.window.move({ direction = dir }))
+        local w2 = hl.get_active_window()
+        local moved = false
+        if w2 then
+            local afterMon = w2.monitor and w2.monitor.id
+            local afterWs = w2.workspace and w2.workspace.id
+            local afterX = w2.at and w2.at.x
+            local afterY = w2.at and w2.at.y
+            if afterMon ~= beforeMon or afterWs ~= beforeWs or afterX ~= beforeX or afterY ~= beforeY then
+                moved = true
+            end
+        end
+        if not moved then
+            moveToMonitorDir(dir)
         end
     end
 end
@@ -5187,410 +5267,9 @@ fi
 # --- CONFIGURE GLASSY ZEN BROWSER CUSTOM THEME ---
 echo -e "\n${BLUE}${BOLD}Configuring Glassy/Transparent Zen Browser profile UI...${NC}"
 
-# Pre-seed default Zen Browser profiles if they don't exist yet (ensures theme files are always created on clean installations)
-mkdir -p "$HOME/.config/zen"
-if [ ! -f "$HOME/.config/zen/profiles.ini" ]; then
-    echo -e "${CYAN}Pre-seeding Zen Browser profiles.ini and default profile directories...${NC}"
-    cat << 'EOF' > "$HOME/.config/zen/profiles.ini"
-[Profile1]
-Name=Default Profile
-IsRelative=1
-Path=081dvyif.Default Profile
-Default=1
-
-[Profile0]
-Name=Default (release)
-IsRelative=1
-Path=l1u1cimb.Default (release)
-
-[General]
-StartWithLastProfile=1
-Version=2
-
-[Install15B76BAA26BA15E7]
-Default=l1u1cimb.Default (release)
-Locked=1
-EOF
-    mkdir -p "$HOME/.config/zen/081dvyif.Default Profile"
-    mkdir -p "$HOME/.config/zen/l1u1cimb.Default (release)"
-fi
-
-ZEN_PROFILES=()
-while IFS= read -r -d '' dir; do
-    ZEN_PROFILES+=("$dir")
-done < <(find "$HOME/.config/zen" -maxdepth 1 -type d -name "*Default*" -print0 2>/dev/null)
-
-if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
-    for profile in "${ZEN_PROFILES[@]}"; do
-        echo -e "Configuring Zen Browser profile: ${CYAN}$(basename "$profile")${NC}"
-        mkdir -p "$profile/chrome"
-        
-        # Write userChrome.css
-        cat << 'ZENCHROME' > "$profile/chrome/userChrome.css"
-/*
- * Zen Browser - Terminal Style (Transparent & Borderless)
- */
-
-/* Keep minimal Zen Browser UI chrome transparent without forcing transparent HTML canvases */
-:root,
-#main-window,
-#navigator-toolbox,
-#nav-bar,
-#titlebar,
-#TabsToolbar,
-#zen-appcontent-navbar-container,
-#zen-sidebar-top-buttons,
-#appcontent,
-#tabbrowser-tabpanels,
-.browserSidebarContainer,
-#content-deck,
-#tabbrowser-deck {
-    background-color: transparent !important;
-    background: transparent !important;
-    border: none !important;
-    border-top: none !important;
-    border-bottom: none !important;
-    border-left: none !important;
-    border-right: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-/* Completely remove any default borders or separator lines */
-#navigator-toolbox,
-#nav-bar,
-#titlebar,
-#TabsToolbar,
-#zen-appcontent-navbar-container {
-    border: none !important;
-    border-top: none !important;
-    border-bottom: none !important;
-    border-left: none !important;
-    border-right: none !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-/* Remove default splitters and frames */
-#zen-sidebar-splitter,
-#appcontent-splitter {
-    display: none !important;
-    width: 0 !important;
-    max-width: 0 !important;
-    min-width: 0 !important;
-    visibility: collapse !important;
-}
-
-/* Hide status panels */
-#statuspanel,
-#browser-bottombox {
-    display: none !important;
-    visibility: collapse !important;
-}
-ZENCHROME
-
-        # Write userContent.css
-        cat << 'ZENCONTENT' > "$profile/chrome/userContent.css"
-/*
- * Zen Browser - Web Content Font & Clean Light/Dark Page Support
- */
-
-/* Clean minimal look only on empty/new-tab pages */
-@-moz-document url("about:blank"), url("about:newtab"), url("about:home") {
-    :root, body, html {
-        background-color: #141619 !important;
-    }
-}
-
-/* Smooth font rendering without overriding website colors */
-@-moz-document url-prefix(http), url-prefix(https), url-prefix(about:) {
-    body, p, span, a, li, h1, h2, h3, h4, h5, h6, input, textarea, button {
-        -webkit-font-smoothing: antialiased !important;
-        -moz-osx-font-smoothing: grayscale !important;
-        text-rendering: optimizeLegibility !important;
-    }
-}
-ZENCONTENT
-
-        # Write user.js
-        cat << 'ZENUSERJS' > "$profile/user.js"
-// Enable userChrome.css customizations
-user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
-
-// Keep website canvases normal (white on light pages, dark on dark pages);
-// window transparency is handled cleanly by Hyprland compositor opacity + blur.
-user_pref("browser.tabs.allow_transparent_browser", false);
-user_pref("widget.transparent-windows", true);
-user_pref("zen.widget.linux.transparency", true);
-
-// Enable Compact Mode
-user_pref("zen.view.compact.enable-at-startup", true);
-user_pref("zen.view.compact.toolbar-flash-popup", false);
-user_pref("zen.view.compact.hide-toolbar", true);
-
-// Disable the hover-to-reveal sidebar and toolbar in compact mode
-user_pref("zen.view.compact.show-sidebar-and-toolbar-on-hover", false);
-
-// Remove the default 8px frame/borders around the browser content
-user_pref("zen.theme.content-element-separation", 0);
-
-// Collapse sidebar and hide tabs
-user_pref("zen.view.sidebar-expanded", false);
-user_pref("zen.view.use-single-toolbar", true);
-user_pref("zen.tabs.show-newtab-vertical", false);
-user_pref("zen.view.show-newtab-button-top", false);
-
-// Floating URL bar behavior
-user_pref("zen.urlbar.behavior", "float");
-
-// Hide navbar mod preferences
-user_pref("mod.devdinc.hide-navbar.animation.enabled", true);
-user_pref("mod.devdinc.hide-navbar.element-seperation", "var(--zen-element-separation)");
-
-// New tab = blank page
-user_pref("browser.newtabpage.enabled", false);
-user_pref("browser.startup.homepage", "about:blank");
-user_pref("browser.startup.page", 1);
-user_pref("zen.urlbar.replace-newtab", false);
-
-// Disable session restore
-user_pref("browser.sessionstore.resume_session_once", false);
-user_pref("browser.sessionstore.resume_from_crash", false);
-
-// Font optimizations - increase default/minimum size for better visibility
-user_pref("font.size.variable.x-western", 18);
-user_pref("font.size.fixed.x-western", 15);
-user_pref("font.minimum-size.x-western", 13);
-ZENUSERJS
-
-        # Create themes directories
-        mkdir -p "$profile/chrome/zen-themes/e34745fd-2b7f-4c16-b03a-6e29e5c3f20a"
-
-        # Write zen-themes.css
-        cat << 'ZENTHEMESCSS' > "$profile/chrome/zen-themes.css"
-/* Zen Mods - Generated by ZenMods.
-* FILE GENERATED AT: Tuesday, July 7, 2026 at 2:02:18 AM Eastern European Summer Time
-* DO NOT EDIT THIS FILE DIRECTLY!
-* Your changes will be overwritten.
-* Instead, go to the preferences and edit the mods there.
-*/
-
-/* Name: Hide Toolbar */
-/* Description: Allows you to hide the toolbar/navbar, including in *single toolbar mode*. */
-/* Author: @devdinc */
-#zen-context-menu-compact-mode-hide-toolbar[disabled="true"] {
-  display: block; /* or flex-direction: column if using flex */
-  
-  & label, 
-  & img {
-    display: none !important;
-  }
-  
-  &::before, &::after {
-    content: "Native Hide Toolbar mode is disabled.\A\A\
-To achieve a similar effect, try:";
-    /* Style for readability */
-    font-size: 0.95rem;
-    line-height: 1.0;
-    width: 100%;
-    display: block;
-    color: rgba(200, 200, 0, 0.8);
-    
-    /* Preserve newlines and wrap nicely */
-    white-space: pre-wrap;
-  }
-  
-  &::after {
-    content: "Toggling the 'enable the mod' setting in Hide Toolbar mod settings\
- off then on\A\A\
-Enabling 'Hide both' below here with compact mode disabled.";
-    padding-left: 5px;
-    margin-top: 10px;
-    border-left: rgba(0,0,0,0.4) solid 2px;
-    color: inherit;
-  }
-}
-
-@media (-moz-bool-pref: "zen.view.compact.hide-toolbar") { /* zen default hide toolbar */
-  @media (-moz-bool-pref: "mod.devdinc.hide-navbar.animation.enabled") {
-    /* Transition defaults for all toolbar elements */
-    #nav-bar,
-    #zen-sidebar-top-buttons,
-    #PersonalToolbar,
-    #navigator-toolbox,
-    #TabsToolbar,
-    #titlebar{
-      transition:
-        all var(--zen-hidden-toolbar-transition) !important;
-        /* adding will change makes urlbar open not centered anymore */
-    }
-  }
-  /* backup hiding styles */
-  :root {
-    --margin-top-fix-hide: calc((var(--zen-toolbar-height) + 50px) + var(--mod-devdinc-hide-navbar-element-seperation));
-    --margin-top-fix-hide-reverse: calc(((var(--zen-toolbar-height) + 50px) * -1));
-    
-    &:not([zen-compact-mode="true"]):not([zen-single-toolbar="true"]) .browserContainer { /* only on non single toolbar */
-      margin-top: calc(var(--zen-toolbar-height) * -1);
-    }
-  }
-  
-  :root:not([zen-compact-mode="true"]):not([zen-single-toolbar="true"]):has(> body #zen-main-app-wrapper #browser #zen-appcontent-wrapper #zen-appcontent-navbar-wrapper:not([zen-has-hover])),
-  
-  :root[zen-compact-mode="true"][zen-single-toolbar="true"] #navigator-toolbox:has(> #titlebar:not(:hover), > #titlebar > #TabsToolbar:hover),
-  :root:not([zen-compact-mode="true"])[zen-single-toolbar="true"] #navigator-toolbox:is(:not(:hover), :has(> #titlebar > #TabsToolbar:hover)) {
-    
-    #nav-bar,
-    #zen-sidebar-top-buttons {
-      margin-top: var(--margin-top-fix-hide-reverse) !important;
-      --zen-toolbar-height: var(--margin-top-fix-hide) !important;
-    }
-    #PersonalToolbar { /* only on non single toolbar */
-      height: 0 !important;
-      min-height: 0 !important;
-    }
-    /* transition tabs only on non single toolbar, this element make it so we need :has */
-    /* hides the padding between top of browser and tabs */
-    #titlebar, #navigator-toolbox  {
-      --zen-toolbar-height: 0 !important;
-    }
-    .browserContainer { /* only on non single toolbar */
-      margin-top: calc(var(--mod-devdinc-hide-navbar-element-seperation) * -1);
-    }
-  }
-}
-
-/* End of Zen Mods */
-ZENTHEMESCSS
-
-        # Write e34745fd-2b7f-4c16-b03a-6e29e5c3f20a/chrome.css
-        cat << 'ZENMODCSS' > "$profile/chrome/zen-themes/e34745fd-2b7f-4c16-b03a-6e29e5c3f20a/chrome.css"
-#zen-context-menu-compact-mode-hide-toolbar[disabled="true"] {
-  display: block; /* or flex-direction: column if using flex */
-  
-  & label, 
-  & img {
-    display: none !important;
-  }
-  
-  &::before, &::after {
-    content: "Native Hide Toolbar mode is disabled.\A\A\
-To achieve a similar effect, try:";
-    /* Style for readability */
-    font-size: 0.95rem;
-    line-height: 1.0;
-    width: 100%;
-    display: block;
-    color: rgba(200, 200, 0, 0.8);
-    
-    /* Preserve newlines and wrap nicely */
-    white-space: pre-wrap;
-  }
-  
-  &::after {
-    content: "Toggling the 'enable the mod' setting in Hide Toolbar mod settings\
- off then on\A\A\
-Enabling 'Hide both' below here with compact mode disabled.";
-    padding-left: 5px;
-    margin-top: 10px;
-    border-left: rgba(0,0,0,0.4) solid 2px;
-    color: inherit;
-  }
-}
-
-@media (-moz-bool-pref: "zen.view.compact.hide-toolbar") { /* zen default hide toolbar */
-  @media (-moz-bool-pref: "mod.devdinc.hide-navbar.animation.enabled") {
-    /* Transition defaults for all toolbar elements */
-    #nav-bar,
-    #zen-sidebar-top-buttons,
-    #PersonalToolbar,
-    #navigator-toolbox,
-    #TabsToolbar,
-    #titlebar{
-      transition:
-        all var(--zen-hidden-toolbar-transition) !important;
-        /* adding will change makes urlbar open not centered anymore */
-    }
-  }
-  /* backup hiding styles */
-  :root {
-    --margin-top-fix-hide: calc((var(--zen-toolbar-height) + 50px) + var(--mod-devdinc-hide-navbar-element-seperation));
-    --margin-top-fix-hide-reverse: calc(((var(--zen-toolbar-height) + 50px) * -1));
-    
-    &:not([zen-compact-mode="true"]):not([zen-single-toolbar="true"]) .browserContainer { /* only on non single toolbar */
-      margin-top: calc(var(--zen-toolbar-height) * -1);
-    }
-  }
-  
-  :root:not([zen-compact-mode="true"]):not([zen-single-toolbar="true"]):has(> body #zen-main-app-wrapper #browser #zen-appcontent-wrapper #zen-appcontent-navbar-wrapper:not([zen-has-hover])),
-  
-  :root[zen-compact-mode="true"][zen-single-toolbar="true"] #navigator-toolbox:has(> #titlebar:not(:hover), > #titlebar > #TabsToolbar:hover),
-  :root:not([zen-compact-mode="true"])[zen-single-toolbar="true"] #navigator-toolbox:is(:not(:hover), :has(> #titlebar > #TabsToolbar:hover)) {
-    
-    #nav-bar,
-    #zen-sidebar-top-buttons {
-      margin-top: var(--margin-top-fix-hide-reverse) !important;
-      --zen-toolbar-height: var(--margin-top-fix-hide) !important;
-    }
-    #PersonalToolbar { /* only on non single toolbar */
-      height: 0 !important;
-      min-height: 0 !important;
-    }
-    /* transition tabs only on non single toolbar, this element make it so we need :has */
-    /* hides the padding between top of browser and tabs */
-    #titlebar, #navigator-toolbox  {
-      --zen-toolbar-height: 0 !important;
-    }
-    .browserContainer { /* only on non single toolbar */
-      margin-top: calc(var(--mod-devdinc-hide-navbar-element-seperation) * -1);
-    }
-  }
-}
-ZENMODCSS
-
-        # Write e34745fd-2b7f-4c16-b03a-6e29e5c3f20a/preferences.json
-        cat << 'ZENMODPREFS' > "$profile/chrome/zen-themes/e34745fd-2b7f-4c16-b03a-6e29e5c3f20a/preferences.json"
-[
-    {
-        "property": "zen.view.compact.hide-toolbar",
-        "label": "Enable the mod",
-        "type": "checkbox",
-        "defaultValue": true
-    },
-    {
-        "property": "mod.devdinc.hide-navbar.animation.enabled",
-        "label": "Enable animations",
-        "type": "checkbox",
-        "defaultValue": true
-    },
-    {
-        "property": "mod.devdinc.hide-navbar.element-seperation",
-        "label": "Change the top border at the top of the page",
-        "type": "string",
-        "defaultValue": "var(--zen-element-separation)"
-    }
-]
-ZENMODPREFS
-
-        # Write e34745fd-2b7f-4c16-b03a-6e29e5c3f20a/readme.md
-        cat << 'ZENMODREADME' > "$profile/chrome/zen-themes/e34745fd-2b7f-4c16-b03a-6e29e5c3f20a/readme.md"
-# Hide Toolbar
-Allows you to hide the toolbar/navbar, including in *single toolbar mode*.
-ZENMODREADME
-
-        # Also force legacy stylesheets option in prefs.js if it exists
-        PREFS_FILE="$profile/prefs.js"
-        if [ -f "$PREFS_FILE" ]; then
-            if grep -q "toolkit.legacyUserProfileCustomizations.stylesheets" "$PREFS_FILE"; then
-                sed -i 's/user_pref("toolkit.legacyUserProfileCustomizations.stylesheets",.*/user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);/' "$PREFS_FILE"
-            else
-                echo 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);' >> "$PREFS_FILE"
-            fi
-        fi
-    done
-    echo -e "${GREEN}[OK] Glassy Zen Browser profile configurations applied successfully to all profiles!${NC}"
-else
-    echo -e "${YELLOW}[INFO] No Zen Browser profile found in ~/.config/zen/. Skipping configuration.${NC}"
+# Apply Glassy Dark Charcoal Zen Browser Theme via single source of truth
+if [ -f "$SCRIPT_DIR/setup-zen-browser-theme.sh" ]; then
+    bash "$SCRIPT_DIR/setup-zen-browser-theme.sh" || true
 fi
 
 # 5. Apply Settings and Refresh

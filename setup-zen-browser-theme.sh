@@ -79,34 +79,63 @@ set_pref_in_file() {
 if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
     for profile in "${ZEN_PROFILES[@]}"; do
         echo -e "Configuring Zen Browser profile: ${CYAN}$(basename "$profile")${NC}"
-        mkdir -p "$profile/chrome/zen-themes/e34745fd-2b7f-4c16-b03a-6e29e5c3f20a"
+        mkdir -p "$profile/chrome"
 
-        # 1. userChrome.css (Transparent & Borderless Minimal UI Chrome)
+        # 1. Write userChrome.css (Neutral Dark Charcoal #141619 Shell + Clean Web Content Viewport)
         cat << 'ZENCHROME' > "$profile/chrome/userChrome.css"
 /*
- * Zen Browser - Glassy Minimal UI Chrome & Clean Light/Dark Web Content
+ * Zen Browser - Glassy UI Chrome & Clean Web Content Viewport
  */
 
+/* Window, Topbar & Sidebar Shell — Seamless Neutral Dark Charcoal (#141619) */
+:root {
+    --zen-main-browser-background: #141619 !important;
+    --zen-main-browser-background-toolbar: #141619 !important;
+    --zen-themed-toolbar-bg: #141619 !important;
+    --zen-themed-toolbar-bg-transparent: #141619 !important;
+    --zen-compact-mode-toolbar-background: #141619 !important;
+    --zen-compact-mode-toolbar-acrylic-background: rgba(20, 22, 25, 0.92) !important;
+    --zen-primary-color: #141619 !important;
+    --zen-colors-primary: #141619 !important;
+    --zen-colors-secondary: #1b1e22 !important;
+    --zen-colors-tertiary: #141619 !important;
+    --lwt-accent-color: #141619 !important;
+    --toolbar-bgcolor: #141619 !important;
+    --toolbox-bgcolor: #141619 !important;
+    --toolbox-bgcolor-inactive: #141619 !important;
+}
+
+/* Kill Zen's built-in navy/purple workspace gradient layers */
+#zen-main-app-wrapper::before,
+#zen-main-app-wrapper::after,
+#zen-browser-background,
+.zen-browser-generic-background {
+    background: #141619 !important;
+    background-color: #141619 !important;
+    background-image: none !important;
+    opacity: 1 !important;
+}
+
 :root,
+body,
 #main-window,
+#browser,
+#zen-main-app-wrapper,
+#zen-appcontent-wrapper,
+#zen-tabbox-wrapper,
 #navigator-toolbox,
+#navigator-toolbox-background,
 #nav-bar,
 #titlebar,
 #TabsToolbar,
+#zen-appcontent-navbar-wrapper,
 #zen-appcontent-navbar-container,
 #zen-sidebar-top-buttons,
-#appcontent,
-#tabbrowser-tabpanels,
-.browserSidebarContainer,
-#content-deck,
-#tabbrowser-deck {
-    background-color: transparent !important;
-    background: transparent !important;
+#zen-sidebar-web-panel-wrapper {
+    background-color: #141619 !important;
+    background: #141619 !important;
+    background-image: none !important;
     border: none !important;
-    border-top: none !important;
-    border-bottom: none !important;
-    border-left: none !important;
-    border-right: none !important;
     box-shadow: none !important;
     outline: none !important;
 }
@@ -116,8 +145,6 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
 #appcontent-splitter {
     display: none !important;
     width: 0 !important;
-    max-width: 0 !important;
-    min-width: 0 !important;
     visibility: collapse !important;
 }
 
@@ -127,13 +154,34 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
     visibility: collapse !important;
 }
 
+/* Web Content Container (Keeps light & dark sites rendering normally) */
+#appcontent,
+#tabbrowser-tabpanels,
+.browserSidebarContainer,
+#content-deck,
+#tabbrowser-deck {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
 /* Rounded frame for web content area */
 #appcontent {
     border-radius: 6px !important;
 }
+
+/* Calm dark-green selection in URL bar & all UI inputs (no bright neon highlight) */
+::selection,
+#urlbar-input::selection,
+#urlbar input::selection,
+input::selection,
+textarea::selection {
+    background-color: #426B3A !important;
+    color: #D5FFCC !important;
+}
 ZENCHROME
 
-        # 2. userContent.css (Preserves normal light & dark pages, dark glass on blank/newtab)
+        # 2. Write userContent.css
         cat << 'ZENCONTENT' > "$profile/chrome/userContent.css"
 /*
  * Zen Browser - Web Content Font & Clean Light/Dark Page Support
@@ -156,19 +204,7 @@ ZENCHROME
 }
 ZENCONTENT
 
-        # 3. zen-themes.css + Hide Navbar mod CSS
-        cat << 'ZENTHEMESCSS' > "$profile/chrome/zen-themes.css"
-/* Zen Themes - Minimal Hidden Navbar */
-@media (-moz-bool-pref: "zen.view.compact.hide-toolbar") {
-  :root[zen-compact-mode="true"] #navigator-toolbox {
-    border: none !important;
-    box-shadow: none !important;
-  }
-}
-ZENTHEMESCSS
-        cp -f "$profile/chrome/zen-themes.css" "$profile/chrome/zen-themes/e34745fd-2b7f-4c16-b03a-6e29e5c3f20a/chrome.css"
-
-        # 4. user.js
+        # 3. Write user.js
         cat << 'ZENUSERJS' > "$profile/user.js"
 // Enable userChrome.css customizations
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
@@ -179,18 +215,22 @@ user_pref("browser.tabs.allow_transparent_browser", false);
 user_pref("widget.transparent-windows", true);
 user_pref("zen.widget.linux.transparency", true);
 
-// Enable Compact Minimal Mode
+// Enable Compact Mode (hide BOTH top toolbar AND left sidebar together smoothly)
 user_pref("zen.view.compact.enable-at-startup", true);
 user_pref("zen.view.compact.toolbar-flash-popup", false);
 user_pref("zen.view.compact.hide-toolbar", true);
+user_pref("zen.view.compact.hide-tabbar", true);
+user_pref("zen.view.compact.animate-sidebar", true);
+
+// Disable the hover-to-reveal sidebar and toolbar in compact mode
 user_pref("zen.view.compact.show-sidebar-and-toolbar-on-hover", false);
 
 // Remove the default 8px frame/borders around the browser content
 user_pref("zen.theme.content-element-separation", 0);
 
-// Collapse sidebar and hide tabs
+// Two-bar layout (top toolbar + left sidebar) so Ctrl+S Compact Mode hides/shows BOTH together
 user_pref("zen.view.sidebar-expanded", false);
-user_pref("zen.view.use-single-toolbar", true);
+user_pref("zen.view.use-single-toolbar", false);
 user_pref("zen.tabs.show-newtab-vertical", false);
 user_pref("zen.view.show-newtab-button-top", false);
 
@@ -207,13 +247,31 @@ user_pref("zen.urlbar.replace-newtab", false);
 user_pref("browser.sessionstore.resume_session_once", false);
 user_pref("browser.sessionstore.resume_from_crash", false);
 
+// Window sync & memory management (prefer independent unsynced windows + auto-unload idle tabs)
+user_pref("zen.window-sync.enabled", false);
+user_pref("zen.window-sync.prefer-unsynced-windows", true);
+user_pref("browser.tabs.unloadOnLowMemory", true);
+user_pref("browser.tabs.unloadOnLowMemory.min_inactive_time", 300000);
+user_pref("zen.glance.activation-modifiers", "alt");
+
+// Calm dark-green text selection (instead of bright neon green)
+user_pref("ui.highlight", "#426B3A");
+user_pref("ui.highlighttext", "#D5FFCC");
+user_pref("ui.textSelectBackground", "#426B3A");
+user_pref("ui.textSelectForeground", "#D5FFCC");
+
 // Font optimizations
 user_pref("font.size.variable.x-western", 18);
 user_pref("font.size.fixed.x-western", 15);
 user_pref("font.minimum-size.x-western", 13);
 ZENUSERJS
 
-        # 5. Sync critical prefs directly into prefs.js too so existing profiles update immediately
+        # 4. Keep Zen's native Ctrl+S (zen-compact-mode-toggle) intact without conflicting overrides
+        cat << 'ZENKEYS' > "$profile/customKeys.json"
+{"key_openAddons":{"modifiers":"accel,shift","key":"A"},"zen-workspace-switch-10":{},"zen-workspace-switch-9":{},"zen-workspace-switch-8":{},"zen-workspace-switch-7":{},"zen-workspace-switch-6":{},"zen-workspace-switch-5":{},"zen-workspace-switch-4":{},"zen-workspace-switch-3":{},"zen-workspace-switch-2":{},"zen-workspace-switch-1":{}}
+ZENKEYS
+
+        # 5. Sync critical prefs directly into prefs.js too so existing profiles update cleanly
         PREFS_FILE="$profile/prefs.js"
         if [ -f "$PREFS_FILE" ]; then
             set_pref_in_file "$PREFS_FILE" "toolkit.legacyUserProfileCustomizations.stylesheets" "true"
@@ -223,11 +281,19 @@ ZENUSERJS
             set_pref_in_file "$PREFS_FILE" "zen.view.compact.enable-at-startup" "true"
             set_pref_in_file "$PREFS_FILE" "zen.view.compact.toolbar-flash-popup" "false"
             set_pref_in_file "$PREFS_FILE" "zen.view.compact.hide-toolbar" "true"
+            set_pref_in_file "$PREFS_FILE" "zen.view.compact.hide-tabbar" "true"
+            set_pref_in_file "$PREFS_FILE" "zen.view.compact.animate-sidebar" "true"
             set_pref_in_file "$PREFS_FILE" "zen.view.compact.show-sidebar-and-toolbar-on-hover" "false"
             set_pref_in_file "$PREFS_FILE" "zen.theme.content-element-separation" "0"
             set_pref_in_file "$PREFS_FILE" "zen.view.sidebar-expanded" "false"
-            set_pref_in_file "$PREFS_FILE" "zen.view.use-single-toolbar" "true"
+            set_pref_in_file "$PREFS_FILE" "zen.view.use-single-toolbar" "false"
             set_pref_in_file "$PREFS_FILE" "zen.urlbar.behavior" '"float"'
+            set_pref_in_file "$PREFS_FILE" "zen.window-sync.enabled" "false"
+            set_pref_in_file "$PREFS_FILE" "zen.window-sync.prefer-unsynced-windows" "true"
+            set_pref_in_file "$PREFS_FILE" "ui.highlight" '"#426B3A"'
+            set_pref_in_file "$PREFS_FILE" "ui.highlighttext" '"#D5FFCC"'
+            set_pref_in_file "$PREFS_FILE" "ui.textSelectBackground" '"#426B3A"'
+            set_pref_in_file "$PREFS_FILE" "ui.textSelectForeground" '"#D5FFCC"'
         fi
     done
     echo -e "${GREEN}[OK] Glassy & Borderless Zen Browser theme applied successfully to all profiles!${NC}"
