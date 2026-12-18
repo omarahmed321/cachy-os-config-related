@@ -37,8 +37,10 @@
       "on-accent": "#ffffff",
       "accent-text": "#8ea1ff",
       "link": "#00a8fc",
-      "mention-chip": "#9aa8ff",
-      "selection": "#5865f255",
+      "mentioned": "#f0b2321a",
+      "mentioned-hover": "#f0b23228",
+      "composer-focus": "#5865f266",
+      "selection": "#5865f245",
       "scrollbar": "#23242c"
     }
   }
