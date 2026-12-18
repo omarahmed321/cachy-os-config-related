@@ -3723,8 +3723,20 @@ local function applyConfFile(path, depth)
                         elseif k == "monitor" then
                             local p = splitCSV(v)
                             if p[1] and p[1] ~= "" then
-                                local mon = { output = p[1], mode = p[2] or "preferred", position = p[3] or "auto", scale = tonumber(p[4]) or p[4] or 1 }
-                                local i = 5
+                                local mode = (p[2] and p[2] ~= "") and p[2] or "preferred"
+                                local pos = (p[3] and p[3] ~= "") and p[3] or "auto"
+                                local rawScale = p[4]
+                                local scaleVal = 1
+                                local startIdx = 5
+                                if rawScale == "auto" then
+                                    scaleVal = "auto"
+                                elseif tonumber(rawScale) then
+                                    scaleVal = tonumber(rawScale)
+                                elseif rawScale and rawScale ~= "" then
+                                    startIdx = 4
+                                end
+                                local mon = { output = p[1], mode = mode, position = pos, scale = scaleVal }
+                                local i = startIdx
                                 while i <= #p do
                                     if p[i] == "transform" and p[i + 1] then
                                         mon.transform = tonumber(p[i + 1]) or p[i + 1]
