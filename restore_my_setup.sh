@@ -2974,6 +2974,8 @@ windowrule = opacity 0.80 0.80, match:class ^(vesktop)$ # Vesktop
 windowrule = opacity 0.80 0.80, match:class ^(discord)$ # Discord-Electron
 windowrule = opacity 0.80 0.80, match:class ^(WebCord)$ # WebCord-Electron
 windowrule = opacity 0.80 0.80, match:class ^(ArmCord)$ # ArmCord-Electron
+windowrule = opacity 0.80 0.80, match:class ^(io.github.yapfast.Yapfast)$ # Yapfast
+windowrule = opacity 0.80 0.80, match:class ^([Yy]apfast)$ # Yapfast
 windowrule = opacity 0.80 0.80, match:class ^(app.drey.Warp)$ # Warp-Gtk
 windowrule = opacity 0.80 0.80, match:class ^(net.davidotek.pupgui2)$ # ProtonUp-Qt
 windowrule = opacity 0.80 0.80, match:class ^(yad)$ # Protontricks-Gtk
@@ -3069,6 +3071,7 @@ OFFSET_X=0
 OFFSET_Y=0
 
 # Check if hyprctl is available and running
+USED_VISUAL_MONITOR_GUI=false
 if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
     echo -e "${GREEN}Hyprland is running. Using hyprctl for dynamic monitor detection...${NC}"
     MONITORS_JSON=$(hyprctl monitors -j)
@@ -3076,9 +3079,28 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
     SORTED_MONITORS=$(echo "$MONITORS_JSON" | jq 'map(. + {maxHz: ([.availableModes[] | capture("@(?<rate>[0-9.]+)Hz") | .rate | tonumber] | max | round)}) | sort_by(.maxHz)')
     NUM_MONITORS=$(echo "$SORTED_MONITORS" | jq '. | length')
     
+    # Deploy Windows-style Monitor Layout GUI early so it can run during installation
+    mkdir -p "$HOME/.local/share/bin"
+    if [ -f "$SCRIPT_DIR/monitor-layout-gui.py" ]; then
+        cp -f "$SCRIPT_DIR/monitor-layout-gui.py" "$HOME/.local/share/bin/monitor-layout-gui.py"
+        chmod +x "$HOME/.local/share/bin/monitor-layout-gui.py"
+    fi
+
     if [ "$NUM_MONITORS" -gt 0 ]; then
-        if [ "$NUM_MONITORS" -gt 1 ]; then
-            # Build list of connected monitors for user prompt
+        # Interactive GUI session: launch the Windows-style visual Display Settings app directly!
+        if [ "$NON_INTERACTIVE" != "true" ] && [ "$NUM_MONITORS" -gt 1 ] && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; } && [ -f "$HOME/.local/share/bin/monitor-layout-gui.py" ]; then
+            echo -e "${BLUE}${BOLD}Multiple monitors detected ($NUM_MONITORS). Launching Windows-style Display Settings GUI...${NC}"
+            echo -e "${CYAN}Drag your displays (1, 2, 3...) to arrange & align them, pick your Main display, orientation & Hz, then click 'Apply & Continue'.${NC}"
+            if python3 "$HOME/.local/share/bin/monitor-layout-gui.py" --installer; then
+                if [ -f "$HOME/.config/hypr/monitors.conf" ]; then
+                    USED_VISUAL_MONITOR_GUI=true
+                    echo -e "${GREEN}[OK] Monitors configured via Windows-style Display Settings GUI!${NC}"
+                fi
+            fi
+        fi
+
+        if [ "$USED_VISUAL_MONITOR_GUI" != "true" ] && [ "$NUM_MONITORS" -gt 1 ]; then
+            # Build list of connected monitors for CLI / non-interactive fallback
             MONITOR_LIST_ARGS=()
             for i in $(seq 0 $((NUM_MONITORS - 1))); do
                 m_name=$(echo "$MONITORS_JSON" | jq -r ".[$i].name")
@@ -3090,14 +3112,17 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
             done
 
             SELECTED_PRIMARY=""
-            if [ "$NON_INTERACTIVE" != "true" ] && command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
-                SELECTED_PRIMARY=$(zenity --list \
-                    --title="Primary Screen Selection" \
-                    --text="Multiple monitors detected.\nWhich display is your PRIMARY screen?" \
-                    --column="Monitor Port" \
-                    --column="Details & Resolution" \
-                    "${MONITOR_LIST_ARGS[@]}" \
-                    --width=480 --height=320 2>/dev/null)
+            if [ "$NON_INTERACTIVE" != "true" ]; then
+                echo -e "\n${YELLOW}Multiple monitors detected ($NUM_MONITORS). Select your MAIN display:${NC}"
+                for idx in "${!MONITOR_LIST_ARGS[@]}"; do
+                    if [ $((idx % 2)) -eq 0 ]; then
+                        echo -e "  [$((idx/2 + 1))] ${MONITOR_LIST_ARGS[idx]} - ${MONITOR_LIST_ARGS[idx+1]}"
+                    fi
+                done
+                read -p "Enter Main display [1-$NUM_MONITORS] (Default: highest Hz): " main_choice
+                if [[ "$main_choice" =~ ^[0-9]+$ ]] && [ "$main_choice" -ge 1 ] && [ "$main_choice" -le "$NUM_MONITORS" ]; then
+                    SELECTED_PRIMARY="${MONITOR_LIST_ARGS[$(((main_choice - 1) * 2))]}"
+                fi
             fi
 
             if [ -n "$SELECTED_PRIMARY" ]; then
@@ -3109,80 +3134,18 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
                 SIDE_NAME=$(echo "$SORTED_MONITORS" | jq -r '.[0] | .name')
             fi
 
-            # Ask position relative to secondary monitor (RIGHT or LEFT)
             PRIMARY_POSITION="RIGHT"
-            if [ "$NON_INTERACTIVE" != "true" ] && [ "$NUM_MONITORS" -eq 2 ] && command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
-                POS_CHOICE=$(zenity --list \
-                    --title="Primary Screen Placement" \
-                    --text="Where is your PRIMARY screen ($MAIN_NAME) positioned relative to your secondary screen ($SIDE_NAME)?" \
-                    --column="Position Option" \
-                    "RIGHT (Primary screen is on the right of secondary screen)" \
-                    "LEFT (Primary screen is on the left of secondary screen)" \
-                    --width=520 --height=250 2>/dev/null)
-                if [[ "$POS_CHOICE" =~ "LEFT" ]]; then
-                    PRIMARY_POSITION="LEFT"
-                fi
-            fi
-
-            # Ask SDDM Screen Target
-            SELECTED_SDDM=""
-            if [ "$NON_INTERACTIVE" = "true" ]; then
-                SELECTED_SDDM="$MAIN_NAME"
-            elif command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
-                SELECTED_SDDM=$(zenity --list \
-                    --title="SDDM Login Screen Display" \
-                    --text="Which monitor should the SDDM Login Screen appear on?" \
-                    --column="Display Port" \
-                    --column="Details" \
-                    "${MONITOR_LIST_ARGS[@]}" \
-                    --width=480 --height=320 2>/dev/null)
-            else
-                echo -e "\n${YELLOW}Select which monitor should display the SDDM Login Screen:${NC}"
-                for idx in "${!MONITOR_LIST_ARGS[@]}"; do
-                    if [ $((idx % 2)) -eq 0 ]; then
-                        echo -e "  [$((idx/2 + 1))] ${MONITOR_LIST_ARGS[idx]} - ${MONITOR_LIST_ARGS[idx+1]}"
-                    fi
-                done
-                read -p "Enter choice [1-$NUM_MONITORS] (Default: 1): " sddm_choice
-                sddm_choice="${sddm_choice:-1}"
-                sel_idx=$(( (sddm_choice - 1) * 2 ))
-                SELECTED_SDDM="${MONITOR_LIST_ARGS[sel_idx]}"
-            fi
+            SELECTED_SDDM="$MAIN_NAME"
+            SELECTED_CURSOR="$MAIN_NAME"
 
             if [ -n "$SELECTED_SDDM" ]; then
                 sudo mkdir -p /etc/sddm.conf.d 2>/dev/null
                 echo "$SELECTED_SDDM" | sudo tee /etc/sddm.conf.d/target_monitor >/dev/null 2>&1
                 sudo chmod 644 /etc/sddm.conf.d/target_monitor 2>/dev/null
-
                 if [ -f "$SCRIPT_DIR/sddm-screen-config.py" ]; then
                     python3 "$SCRIPT_DIR/sddm-screen-config.py" --set "$SELECTED_SDDM" &>/dev/null || true
                 fi
                 echo -e "${GREEN}[OK] SDDM login screen primary output set to $SELECTED_SDDM${NC}"
-            fi
-
-            # Ask Initial Boot Cursor Screen Target
-            SELECTED_CURSOR=""
-            if [ "$NON_INTERACTIVE" = "true" ]; then
-                SELECTED_CURSOR="$MAIN_NAME"
-            elif command -v zenity &>/dev/null && [ -n "$WAYLAND_DISPLAY" -o -n "$DISPLAY" ]; then
-                SELECTED_CURSOR=$(zenity --list \
-                    --title="Initial Boot Cursor Screen" \
-                    --text="Which display should the mouse cursor default to on initial boot?" \
-                    --column="Display Port" \
-                    --column="Details" \
-                    "${MONITOR_LIST_ARGS[@]}" \
-                    --width=480 --height=320 2>/dev/null)
-            else
-                echo -e "\n${YELLOW}Select which display the mouse cursor should default to on boot:${NC}"
-                for idx in "${!MONITOR_LIST_ARGS[@]}"; do
-                    if [ $((idx % 2)) -eq 0 ]; then
-                        echo -e "  [$((idx/2 + 1))] ${MONITOR_LIST_ARGS[idx]} - ${MONITOR_LIST_ARGS[idx+1]}"
-                    fi
-                done
-                read -p "Enter choice [1-$NUM_MONITORS] (Default: 1): " cursor_choice
-                cursor_choice="${cursor_choice:-1}"
-                sel_idx=$(( (cursor_choice - 1) * 2 ))
-                SELECTED_CURSOR="${MONITOR_LIST_ARGS[sel_idx]}"
             fi
 
             if [ -n "$SELECTED_CURSOR" ]; then
@@ -3246,17 +3209,17 @@ if command -v hyprctl &>/dev/null && hyprctl monitors &>/dev/null; then
                 fi
             fi
             
-            # Workspace rules for dual-monitor
+            # Workspace rules for all connected monitors
             WORKSPACE_RULES="# Workspace Rules\n"
             for w in {1..8}; do
                 WORKSPACE_RULES="${WORKSPACE_RULES}workspace = ${w}, monitor:${MAIN_NAME}"
                 [ $w -eq 1 ] && WORKSPACE_RULES="${WORKSPACE_RULES}, default:true"
                 WORKSPACE_RULES="${WORKSPACE_RULES}\n"
             done
-            for w in {9..10}; do
-                WORKSPACE_RULES="${WORKSPACE_RULES}workspace = ${w}, monitor:${SIDE_NAME}"
-                [ $w -eq 9 ] && WORKSPACE_RULES="${WORKSPACE_RULES}, default:true"
-                WORKSPACE_RULES="${WORKSPACE_RULES}\n"
+            next_ws=9
+            for m_other in $(echo "$MONITORS_JSON" | jq -r ".[] | select(.name != \"$MAIN_NAME\") | .name"); do
+                WORKSPACE_RULES="${WORKSPACE_RULES}workspace = ${next_ws}, monitor:${m_other}, default:true\n"
+                next_ws=$((next_ws + 1))
             done
         else
             # Single monitor setup
@@ -3403,56 +3366,27 @@ if [ "${NUM_MONITORS:-0}" -le 2 ] && [ -n "$SIDE_NAME" ] && [ -f "$HOME/.config/
     fi
 fi
 
-# Write to file
+# Write to file (unless already saved interactively via the Windows-style Display Settings GUI)
+if [ "$USED_VISUAL_MONITOR_GUI" != "true" ]; then
 mkdir -p "$HOME/.config/hypr"
 cat << MONEOF > "$HOME/.config/hypr/monitors.conf"
 # █▀▄▀█ █▀█ █▄░█ █ ▀█▀ █▀█ █▀█ █▀
 # █░▀░█ █▄█ █░▀█ █ ░█░ █▄█ █▀▄ ▄█
 # Dynamically generated by restore_my_setup.sh
+monitor = ,preferred,auto,1
 
 $(echo -e "$MONITOR_CONFIGS")
 
 $(echo -e "$WORKSPACE_RULES")
 MONEOF
 echo -e "${GREEN}[OK] Dynamic monitors.conf generated successfully!${NC}"
+fi
 
-# Calibrate monitor alignment if dual monitor detected
-if [ -n "$SIDE_NAME" ]; then
-    # Ensure scripts are copied to local bin first
-    mkdir -p "$HOME/.local/share/bin"
-    if [ -f "$SCRIPT_DIR/monitor-alignment.sh" ]; then
-        cp "$SCRIPT_DIR/monitor-alignment.sh" "$HOME/.local/share/bin/" 2>/dev/null || true
-        chmod +x "$HOME/.local/share/bin/monitor-alignment.sh" 2>/dev/null || true
-    fi
-
-    # Only run calibration if display environment is active (GUI mode) and interactive
-    if [ "$NON_INTERACTIVE" != "true" ] && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; }; then
-        echo -e "${BLUE}${BOLD}Dual monitors detected. Prompting for mouse alignment calibration...${NC}"
-        
-        # Prompt the user if they want to calibrate
-        if zenity --question \
-            --title="Mouse Path Alignment Calibration" \
-            --text="Dual monitors detected.\nWould you like to calibrate the vertical alignment of the mouse path or control screen orientations now?" \
-            --ok-label="Calibrate Now" \
-            --cancel-label="Skip" \
-            --width=400 2>/dev/null; then
-            
-            ALIGN_SCRIPT=""
-            if [ -f "$SCRIPT_DIR/monitor-alignment.sh" ]; then
-                ALIGN_SCRIPT="$SCRIPT_DIR/monitor-alignment.sh"
-            elif [ -f "$HOME/cachy-os-config-related/monitor-alignment.sh" ]; then
-                ALIGN_SCRIPT="$HOME/cachy-os-config-related/monitor-alignment.sh"
-            elif [ -f "$HOME/.local/share/bin/monitor-alignment.sh" ]; then
-                ALIGN_SCRIPT="$HOME/.local/share/bin/monitor-alignment.sh"
-            fi
-
-            if [ -n "$ALIGN_SCRIPT" ]; then
-                bash "$ALIGN_SCRIPT"
-            else
-                echo -e "${RED}[ERROR] monitor-alignment.sh not found!${NC}"
-            fi
-        fi
-    fi
+# Ensure Windows-style Monitor Layout GUI is installed in local bin for future tweaks
+mkdir -p "$HOME/.local/share/bin"
+if [ -f "$SCRIPT_DIR/monitor-layout-gui.py" ]; then
+    cp -f "$SCRIPT_DIR/monitor-layout-gui.py" "$HOME/.local/share/bin/monitor-layout-gui.py" 2>/dev/null || true
+    chmod +x "$HOME/.local/share/bin/monitor-layout-gui.py" 2>/dev/null || true
 fi
 
 # Touchpad scrolling behavior setup (Windows vs Linux default)
@@ -3902,7 +3836,7 @@ local opacity80 = {
     "kitty", "org.kde.dolphin", "org.kde.ark", "nwg-look", "qt5ct", "qt6ct",
     "kvantummanager", "com.github.tchx84.Flatseal", "hu.kramo.Cartridges",
     "com.obsproject.Studio", "gnome-boxes", "vesktop", "discord", "WebCord",
-    "ArmCord", "app.drey.Warp", "net.davidotek.pupgui2", "yad", "Signal",
+    "ArmCord", "io.github.yapfast.Yapfast", "[Yy]apfast", "app.drey.Warp", "net.davidotek.pupgui2", "yad", "Signal",
     "io.github.alainm23.planify", "io.gitlab.theevilskeleton.Upscaler",
     "com.github.unrud.VideoDownloader", "io.gitlab.adhami3310.Impression",
     "io.missioncenter.MissionCenter", "io.github.flattool.Warehouse", "antigravity"

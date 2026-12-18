@@ -370,7 +370,7 @@ local opacity80 = {
     "kitty", "org.kde.dolphin", "org.kde.ark", "nwg-look", "qt5ct", "qt6ct",
     "kvantummanager", "com.github.tchx84.Flatseal", "hu.kramo.Cartridges",
     "com.obsproject.Studio", "gnome-boxes", "vesktop", "discord", "WebCord",
-    "ArmCord", "app.drey.Warp", "net.davidotek.pupgui2", "yad", "Signal",
+    "ArmCord", "io.github.yapfast.Yapfast", "[Yy]apfast", "app.drey.Warp", "net.davidotek.pupgui2", "yad", "Signal",
     "io.github.alainm23.planify", "io.gitlab.theevilskeleton.Upscaler",
     "com.github.unrud.VideoDownloader", "io.gitlab.adhami3310.Impression",
     "io.missioncenter.MissionCenter", "io.github.flattool.Warehouse", "antigravity"
