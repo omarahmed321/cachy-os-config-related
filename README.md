@@ -38,6 +38,17 @@ chmod +x restore_my_setup.sh
 ./restore_my_setup.sh
 ```
 
+### 🔄 Check & Update Mode (Existing Installation — Skip Installed, Sync Missing/Outdated Only)
+Already installed this setup and just want to pull the latest updates without reinstalling everything?
+```bash
+cd cachy-os-config-related
+./setup.sh --check          # Pulls latest repo, skips anything already installed/matching, applies only missing/updated items
+./setup.sh --check-only     # Dry-run report only (no changes)
+./setup.sh --check -y       # Unattended incremental update
+# Or directly: ./check-update.sh  |  ./restore_my_setup.sh --check
+```
+*(In the interactive `./setup.sh` menu, pick option **`c`** for Check & Update. Machine-specific files like `monitors.conf` are always preserved.)*
+
 ---
 
 ## 🖥️ GUI Tools Included

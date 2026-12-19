@@ -19,11 +19,25 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
 [ -z "$SCRIPT_DIR" -o "$SCRIPT_DIR" = "/bin" ] && SCRIPT_DIR="$HOME/cachy-os-config-related"
 
 NON_INTERACTIVE=false
+CHECK_MODE=false
+CHECK_ARGS=()
 for arg in "$@"; do
     case "$arg" in
-        -y|--yes|--non-interactive) NON_INTERACTIVE=true ;;
+        -y|--yes|--non-interactive) NON_INTERACTIVE=true; CHECK_ARGS+=("-y") ;;
+        --check|--update)           CHECK_MODE=true ;;
+        --check-only|--dry-run)     CHECK_MODE=true; CHECK_ARGS+=("--dry-run") ;;
+        --no-pull|--no-pkgs|--no-sys|--no-vscode|-v|--verbose) CHECK_ARGS+=("$arg") ;;
     esac
 done
+
+if [ "$CHECK_MODE" = true ]; then
+    if [ -f "$SCRIPT_DIR/check-update.sh" ]; then
+        exec bash "$SCRIPT_DIR/check-update.sh" "${CHECK_ARGS[@]}"
+    else
+        echo -e "${YELLOW}[!] check-update.sh not found in $SCRIPT_DIR — fetching from GitHub...${NC}"
+        exec bash <(curl -sSL https://raw.githubusercontent.com/omarahmed321/cachy-os-config-related/main/check-update.sh) "${CHECK_ARGS[@]}"
+    fi
+fi
 
 # Header block
 echo -e "${CYAN}${BOLD}"

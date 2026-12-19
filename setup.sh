@@ -202,6 +202,10 @@ run_gpu_switcher() {
     esac
 }
 
+run_check_update() {
+    bash "$SCRIPT_DIR/check-update.sh" "$@"
+}
+
 run_core_pack() {
     run_waybar
     run_dunst
@@ -225,6 +229,7 @@ dispatch_choice() {
         10) run_full_restore ;;
         11) run_ui_polish ;;
         12) run_gpu_switcher ;;
+        c|C) run_check_update ;;
         a|A) run_core_pack ;;
         q|Q|0) exit 0 ;;
         *) echo -e "${RED}Invalid option: $1${NC}" ;;
@@ -253,6 +258,7 @@ show_menu() {
         echo -e "  ${MAGENTA}${BOLD}12)${NC} 🎮 Laptop GPU Switcher   ${DIM}(Hybrid / Integrated / NVIDIA + SDDM fix)${NC}"
     fi
     echo ""
+    echo -e "  ${CYAN}${BOLD}c)${NC}  🔄 Check & Update      ${DIM}(Skip installed/synced items, install/update missing only)${NC}"
     echo -e "  ${GREEN}${BOLD}a)${NC}  🔥 Apply Core Pack       ${DIM}(Runs 1 + 2 + 3 + 4 + 11 automatically)${NC}"
     echo -e "  ${RED}${BOLD}q)${NC}  ❌ Quit"
     echo ""
@@ -263,6 +269,18 @@ detect_env
 
 # Direct CLI mode (non-interactive)
 if [ $# -gt 0 ]; then
+    case "$1" in
+        --check|--update)
+            shift
+            run_check_update "$@"
+            exit 0
+            ;;
+        --check-only|--dry-run)
+            shift
+            run_check_update --dry-run "$@"
+            exit 0
+            ;;
+    esac
     for arg in "$@"; do
         case "$arg" in
             --waybar)     run_waybar ;;
@@ -274,8 +292,10 @@ if [ $# -gt 0 ]; then
             --fav)        run_fav_preset ;;
             --all|--core) run_core_pack ;;
             --restore)    run_full_restore ;;
+            --check|--update) run_check_update ;;
+            --check-only|--dry-run) run_check_update --dry-run ;;
             -h|--help)
-                echo "Usage: ./setup.sh [--waybar] [--dunst] [--animations] [--fast-boot] [--zen] [--ui-polish] [--fav] [--all] [--restore]"
+                echo "Usage: ./setup.sh [--check|--update] [--check-only|--dry-run] [--waybar] [--dunst] [--animations] [--fast-boot] [--zen] [--ui-polish] [--fav] [--all] [--restore]"
                 exit 0
                 ;;
             *)
