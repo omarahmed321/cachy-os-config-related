@@ -283,7 +283,7 @@ fi
 echo -e "Using GPU driver configuration for: ${CYAN}${GPU_VENDOR}${NC}"
 
 REQUIRED_PACKAGES=(
-    hyprland waybar dunst rofi kitty firefox zen-browser-bin yapfast-bin code dolphin ark yazi 7zip resvg zoxide sddm-astronaut-theme trash-cli libreoffice-fresh btop nwg-displays
+    hyprland waybar dunst rofi kitty firefox zen-browser-bin yapfast-bin claude-desktop code dolphin ark yazi 7zip resvg zoxide sddm-astronaut-theme trash-cli libreoffice-fresh btop nwg-displays
     swaylock-effects-git wlogout cliphist hyprpicker hyprsunset hyprlock
     grimblast-git slurp swappy jq polkit-kde-agent eza awesome-terminal-fonts
     ttf-meslo-nerd ttf-jetbrains-mono-nerd maplemono-nf blueman bluez bluez-utils
@@ -2404,16 +2404,19 @@ EOF
 if command -v code &>/dev/null; then
     echo -e "${CYAN}Installing VS Code extensions...${NC}"
     VSCODE_EXTS=(
+        antfu.theme-vitesse
         bradlc.vscode-tailwindcss
         brandonkirbyson.vscode-animations
         drcika.apc-extension
         dsznajder.es7-react-js-snippets
         esbenp.prettier-vscode
         formulahendry.auto-close-tag
+        formulahendry.code-runner
         jdinhlife.gruvbox
         pkief.material-icon-theme
         prettier.prettier-vscode
         undefined_publisher.wallbash
+        usernamehw.errorlens
     )
     for ext in "${VSCODE_EXTS[@]}"; do
         echo -e "  - Installing extension: ${CYAN}$ext${NC}..."

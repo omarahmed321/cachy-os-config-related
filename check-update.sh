@@ -2,11 +2,24 @@
 set -euo pipefail
 
 #===============================================================================
-#   CachyOS + Hyprland Smart Check & Incremental Updater (check-update.sh)
-#   Checks every package, dotfile, script, theme, and system tweak:
-#     - SKIPS everything already installed & up to date (zero wasted work/sudo)
-#     - INSTALLS / UPDATES ONLY what is missing or newer in the repo
-#     - NEVER overwrites machine-specific files like monitors.conf
+#   CachyOS + Hyprland Smart Check & Full Incremental Updater (check-update.sh)
+#   Checks EVERY component added to the repo/system:
+#     1. Packages (dynamically read from restore_my_setup.sh + GPU drivers)
+#     2. All Dotfiles, Hyprland (incl. nvidia.conf), Waybar, Dunst, Rofi, GTK,
+#        Dolphin, Kvantum, Swappy, VS Code settings, Antigravity flags, Scripts
+#     3. Desktop App Launchers (Monitor Layout, Display Settings, Night Light)
+#     4. VS Code Extensions (dynamically read from restore_my_setup.sh)
+#     5. Zen Browser Charcoal Theme (all profiles)
+#     6. YapFast Onyx Glass Theme (exact SHA-256 verification)
+#     7. Task Manager Shell Hooks (Fish/Zsh) & Custom Wallpaper
+#     8. Fast Boot/Shutdown, GPU Anti-Stutter, udev rules, Hybrid Laptop SDDM
+#     9. Custom Arabic Keyboard Layout (thal_bksl)
+#    10. Core Systemd Services
+#
+#   SKIPS everything already installed & matching (zero wasted work/sudo).
+#   INSTALLS / UPDATES ONLY what is missing or newly added/changed in the repo.
+#   NEVER overwrites machine-specific files like monitors.conf.
+#
 #   Repo: https://github.com/omarahmed321/cachy-os-config-related
 #===============================================================================
 
@@ -43,16 +56,17 @@ for arg in "$@"; do
             cat << 'HELP'
 Usage: ./check-update.sh [OPTIONS]
 
-Smart Check & Incremental Sync/Update for CachyOS + Hyprland dotfiles.
-Skips everything already installed & matching, and installs/updates only what is missing or changed.
+Smart Check & Full Incremental Updater for CachyOS + Hyprland dotfiles.
+Pulls latest repo updates, skips everything already installed/synced,
+and installs/updates ONLY what is missing or newly added to the system config.
 
 Options:
   --dry-run, --check-only, -n   Check & report only (make no changes)
   -y, --yes                     Apply all missing/outdated items without prompting
   --no-pull                     Skip automatic git pull from origin
   --no-pkgs, --skip-pkgs        Skip checking/installing pacman/AUR packages
-  --no-sys, --skip-sys          Skip checking system tweaks (fast-boot, services, XKB)
-  --no-vscode, --skip-vscode    Skip syncing VS Code settings.json
+  --no-sys, --skip-sys          Skip checking system tweaks (fast-boot, services, XKB, SDDM)
+  --no-vscode, --skip-vscode    Skip syncing VS Code settings.json & extensions
   -v, --verbose                 Show every skipped file individually
   -h, --help                    Show this help message
 HELP
@@ -71,7 +85,7 @@ if [ "$EUID" -eq 0 ]; then
 fi
 
 #-------------------------------------------------------------------------------
-# 0. Optional Git Pull (self-updating before checking!)
+# 0. Auto Git Pull (re-execs itself if newer commits were pulled!)
 #-------------------------------------------------------------------------------
 if [ "$DO_PULL" = true ] && [ -d "$SCRIPT_DIR/.git" ] && command -v git >/dev/null 2>&1; then
     if [ -z "$(git -C "$SCRIPT_DIR" status --porcelain 2>/dev/null || true)" ]; then
@@ -98,8 +112,12 @@ fi
 # 1. Hardware & Environment Detection
 #-------------------------------------------------------------------------------
 GPU_VENDOR="Unknown"
+HAS_NVIDIA=false
+HAS_IGPU=false
 if command -v lspci >/dev/null 2>&1; then
-    if lspci | grep -qiE "VGA.*NVIDIA|3D.*NVIDIA"; then
+    lspci | grep -qiE "VGA.*NVIDIA|3D.*NVIDIA" && HAS_NVIDIA=true
+    lspci | grep -qiE "VGA.*(AMD|ATI|Intel)|3D.*(AMD|Intel)" && HAS_IGPU=true
+    if [ "$HAS_NVIDIA" = true ]; then
         GPU_VENDOR="NVIDIA"
     elif lspci | grep -qiE "VGA.*AMD|VGA.*ATI|3D.*AMD"; then
         GPU_VENDOR="AMD"
@@ -113,6 +131,11 @@ DEVICE_TYPE="Desktop"
 if ls /sys/class/power_supply/BAT* >/dev/null 2>&1; then
     IS_LAPTOP=true
     DEVICE_TYPE="Laptop"
+fi
+
+IS_HYBRID_LAPTOP=false
+if [ "$IS_LAPTOP" = true ] && [ "$HAS_NVIDIA" = true ] && [ "$HAS_IGPU" = true ]; then
+    IS_HYBRID_LAPTOP=true
 fi
 
 IS_HYPRLAND=false
@@ -133,24 +156,29 @@ echo -e "${DIM}  User: $USER | Device: $DEVICE_TYPE | GPU: $GPU_VENDOR | Hyprlan
 # Counters & Action Queues
 SKIP_COUNT=0
 MISSING_PKGS=()
+MISSING_VSCODE_EXTS=()
 FILE_SYNC_SRC=()
 FILE_SYNC_DST=()
-FILE_SYNC_TAG=()     # hypr | waybar | dunst | ui | bin | vscode | swappy | task
-FILE_SYNC_MODE=()    # copy | waybar_cfg | hypr_userprefs | chmod_x
+FILE_SYNC_TAG=()     # hypr | waybar | dunst | ui | bin | vscode | swappy | task | wallpaper
+FILE_SYNC_MODE=()    # copy | waybar_cfg | hypr_userprefs | swappy_cfg | chmod_x
 FILE_SYNC_STATUS=()  # MISSING | OUTDATED
+MISSING_DESKTOPS=()
 
 NEED_ZEN_THEME=false
 NEED_YAPFAST_THEME=false
+NEED_TASK_HOOKS=false
 NEED_FAST_BOOT=false
+NEED_HYBRID_SDDM=false
 NEED_ARABIC_KB=false
 NEED_SERVICES=()
 NEED_ANTIGRAVITY_FLAGS=false
+NEED_DUNSTRC=false
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 #-------------------------------------------------------------------------------
-# Helper: Compare normalized file vs destination
+# Helpers: Smart normalized comparison & sync
 #-------------------------------------------------------------------------------
 render_expected() {
     local src="$1" mode="$2" dst="$3" out="$4"
@@ -163,7 +191,6 @@ render_expected() {
             ;;
         hypr_userprefs)
             cp -f "$src" "$out"
-            # Preserve machine-specific initial cursor screen line if present in live userprefs.conf
             if [ -f "$dst" ]; then
                 local cur_line
                 cur_line="$(grep -m1 '# initial_cursor_screen' "$dst" || true)"
@@ -230,9 +257,9 @@ check_file_sync() {
 }
 
 #-------------------------------------------------------------------------------
-# 2. Check Packages (Fast single pacman -Qq snapshot)
+# [1/10] Packages (dynamically read from restore_my_setup.sh + GPU drivers)
 #-------------------------------------------------------------------------------
-echo -e "${BLUE}${BOLD}[1/7] Checking packages...${NC}"
+echo -e "${BLUE}${BOLD}[1/10] Checking packages...${NC}"
 if [ "$CHECK_PKGS" = true ]; then
     declare -A INSTALLED_PKGS=()
     while IFS= read -r p; do
@@ -242,38 +269,43 @@ if [ "$CHECK_PKGS" = true ]; then
     pkg_installed_any() {
         local candidate
         for candidate in "$@"; do
-            if [ -n "${INSTALLED_PKGS[$candidate]:-}" ]; then
-                return 0
-            fi
+            [ -n "${INSTALLED_PKGS[$candidate]:-}" ] && return 0
         done
         return 1
     }
 
-    # Core packages (kept in sync with restore_my_setup.sh; hardware-specific 8188eu checked dynamically)
-    CORE_PKGS=(
-        hyprland waybar dunst rofi kitty firefox zen-browser-bin yapfast-bin code dolphin ark yazi
-        7zip resvg zoxide sddm-astronaut-theme trash-cli libreoffice-fresh btop nwg-displays
-        swaylock-effects-git wlogout cliphist hyprpicker hyprsunset hyprlock
-        grimblast-git slurp swappy jq polkit-kde-agent eza awesome-terminal-fonts
-        ttf-meslo-nerd ttf-jetbrains-mono-nerd maplemono-nf blueman bluez bluez-utils
-        network-manager-applet brightnessctl pamixer playerctl udiskie
-        nwg-look kvantum kvantum-qt5 qt5ct qt6ct qt5-wayland qt6-wayland qt6-5compat
-        qt6-virtualkeyboard qt6-multimedia awww parallel pacman-contrib imagemagick
-        ffmpegthumbs kde-cli-tools xdg-utils vim bc antigravity antigravity-cli
-        prismlauncher cava tk python-gobject libadwaita wtype gnome-keyring
-        ttf-cascadia-code-nerd python-pywal oh-my-zsh-git zsh-theme-powerlevel10k
-        zsh-autosuggestions zsh-syntax-highlighting zsh-completions wl-clipboard
-        qt5-graphicaleffects qt5-quickcontrols qt5-quickcontrols2 seahorse networkmanager
-        zenity fastfetch fzf cachyos-fish-config psmisc python dnsmasq hostapd iw sddm
-        ananicy-cpp gammastep
-    )
+    CORE_PKGS=()
+    if [ -f "$SCRIPT_DIR/restore_my_setup.sh" ]; then
+        while IFS= read -r tok; do
+            [ -z "$tok" ] && continue
+            [ "$tok" = "8188eu-dkms-git" ] && continue  # hardware-specific, checked via lsusb below
+            CORE_PKGS+=("$tok")
+        done < <(sed -n '/^REQUIRED_PACKAGES=(/,/^)/p' "$SCRIPT_DIR/restore_my_setup.sh" | grep -vE '^(REQUIRED_PACKAGES=\(|\)|[[:space:]]*#)' | tr -s '[:space:]' '\n')
+    fi
 
-    # Check Realtek 8188eu USB Wi-Fi only if that dongle is actually connected
+    if [ ${#CORE_PKGS[@]} -eq 0 ]; then
+        CORE_PKGS=(
+            hyprland waybar dunst rofi kitty firefox zen-browser-bin yapfast-bin claude-desktop code
+            dolphin ark yazi 7zip resvg zoxide sddm-astronaut-theme trash-cli libreoffice-fresh btop
+            nwg-displays swaylock-effects-git wlogout cliphist hyprpicker hyprsunset hyprlock
+            grimblast-git slurp swappy jq polkit-kde-agent eza awesome-terminal-fonts
+            ttf-meslo-nerd ttf-jetbrains-mono-nerd maplemono-nf blueman bluez bluez-utils
+            network-manager-applet brightnessctl pamixer playerctl udiskie nwg-look kvantum
+            kvantum-qt5 qt5ct qt6ct qt5-wayland qt6-wayland qt6-5compat qt6-virtualkeyboard
+            qt6-multimedia awww parallel pacman-contrib imagemagick ffmpegthumbs kde-cli-tools
+            xdg-utils vim bc antigravity antigravity-cli prismlauncher cava tk python-gobject
+            libadwaita wtype gnome-keyring ttf-cascadia-code-nerd python-pywal oh-my-zsh-git
+            zsh-theme-powerlevel10k zsh-autosuggestions zsh-syntax-highlighting zsh-completions
+            wl-clipboard qt5-graphicaleffects qt5-quickcontrols qt5-quickcontrols2 seahorse
+            networkmanager zenity fastfetch fzf cachyos-fish-config psmisc python dnsmasq hostapd
+            iw sddm ananicy-cpp gammastep
+        )
+    fi
+
     if command -v lsusb >/dev/null 2>&1 && lsusb | grep -qiE "0bda:(8179|0179)"; then
         CORE_PKGS+=(8188eu-dkms-git)
     fi
 
-    # Dynamic GPU packages
     if [ "$GPU_VENDOR" = "NVIDIA" ]; then
         CORE_PKGS+=(nvidia-utils lib32-nvidia-utils nvidia-settings)
     elif [ "$GPU_VENDOR" = "AMD" ]; then
@@ -289,6 +321,7 @@ if [ "$CHECK_PKGS" = true ]; then
             code)                  pkg_installed_any code visual-studio-code-bin vscodium-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             zen-browser-bin)       pkg_installed_any zen-browser-bin zen-browser zen-browser-avx2-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             yapfast-bin)           pkg_installed_any yapfast-bin yapfast yapfast-git && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
+            claude-desktop)        pkg_installed_any claude-desktop claude-desktop-bin claude-desktop-native && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             awww)                  pkg_installed_any awww awww-git swww swww-git && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             rofi)                  pkg_installed_any rofi rofi-wayland && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             grimblast-git)         pkg_installed_any grimblast-git grimblast && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
@@ -311,19 +344,26 @@ else
 fi
 
 #-------------------------------------------------------------------------------
-# 3. Check Dotfiles & Helper Scripts
+# [2/10] Dotfiles & Helper Scripts (dynamically scans bin/, modules/, animations/)
 #-------------------------------------------------------------------------------
-echo -e "${BLUE}${BOLD}[2/7] Checking Hyprland, Waybar, UI, and helper scripts...${NC}"
+echo -e "${BLUE}${BOLD}[2/10] Checking Hyprland, Waybar, UI, VS Code & helper scripts...${NC}"
 
-# Hyprland (NEVER touch monitors.conf if it already exists!)
+# Hyprland (NEVER overwrites monitors.conf if it already exists!)
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/hyprland.lua" "$HOME/.config/hypr/hyprland.lua" hypr copy
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/windowrules.conf" "$HOME/.config/hypr/windowrules.conf" hypr copy
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/userprefs.conf" "$HOME/.config/hypr/userprefs.conf" hypr hypr_userprefs
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/themes/theme.conf" "$HOME/.config/hypr/themes/theme.conf" hypr copy
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/animations.conf" "$HOME/.config/hypr/animations.conf" hypr copy
-check_file_sync "$SCRIPT_DIR/dotfiles/hypr/animations/animations-smooth.conf" "$HOME/.config/hypr/animations/animations-smooth.conf" hypr copy
-check_file_sync "$SCRIPT_DIR/dotfiles/hypr/animations/animations-optimized.conf" "$HOME/.config/hypr/animations/animations-optimized.conf" hypr copy
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/keybindings.conf" "$HOME/.config/hypr/keybindings.conf" hypr copy
+if [ "$HAS_NVIDIA" = true ] && [ -f "$SCRIPT_DIR/dotfiles/hypr/nvidia.conf" ]; then
+    check_file_sync "$SCRIPT_DIR/dotfiles/hypr/nvidia.conf" "$HOME/.config/hypr/nvidia.conf" hypr copy
+fi
+if [ -d "$SCRIPT_DIR/dotfiles/hypr/animations" ]; then
+    for af in "$SCRIPT_DIR/dotfiles/hypr/animations/"*.conf; do
+        [ -f "$af" ] || continue
+        check_file_sync "$af" "$HOME/.config/hypr/animations/$(basename "$af")" hypr copy
+    done
+fi
 if [ ! -f "$HOME/.config/hypr/monitors.conf" ] && [ -f "$SCRIPT_DIR/dotfiles/hypr/monitors.conf" ]; then
     check_file_sync "$SCRIPT_DIR/dotfiles/hypr/monitors.conf" "$HOME/.config/hypr/monitors.conf" hypr copy
 else
@@ -331,16 +371,19 @@ else
     [ "$VERBOSE" = true ] && echo -e "  ${GREEN}[SKIP]${NC} ~/.config/hypr/monitors.conf (machine-specific, preserved)"
 fi
 
-# Waybar
+# Waybar (dynamic modules scan)
 check_file_sync "$SCRIPT_DIR/dotfiles/waybar/config.jsonc" "$HOME/.config/waybar/config.jsonc" waybar waybar_cfg
 check_file_sync "$SCRIPT_DIR/dotfiles/waybar/style.css" "$HOME/.config/waybar/style.css" waybar copy
 check_file_sync "$SCRIPT_DIR/dotfiles/waybar/style.css" "$HOME/.config/waybar/modules/style.css" waybar copy
-for mod in workspaces memory cpu network bluetooth battery; do
-    check_file_sync "$SCRIPT_DIR/dotfiles/waybar/modules/${mod}.jsonc" "$HOME/.config/waybar/modules/${mod}.jsonc" waybar copy
-done
+if [ -d "$SCRIPT_DIR/dotfiles/waybar/modules" ]; then
+    for mf in "$SCRIPT_DIR/dotfiles/waybar/modules/"*.jsonc; do
+        [ -f "$mf" ] || continue
+        check_file_sync "$mf" "$HOME/.config/waybar/modules/$(basename "$mf")" waybar copy
+    done
+fi
 check_file_sync "$SCRIPT_DIR/prayer_times.py" "$HOME/.local/share/bin/prayer_times.py" waybar chmod_x
 
-# Helper scripts & GUI tools
+# Helper scripts & GUI tools (dynamic dotfiles/bin/ scan)
 if [ -d "$SCRIPT_DIR/dotfiles/bin" ]; then
     for f in "$SCRIPT_DIR/dotfiles/bin/"*; do
         [ -f "$f" ] || continue
@@ -352,17 +395,18 @@ for tool in monitor-layout-gui.py hypr-display-settings.py nightlight-gui.py sdd
 done
 [ -f "$SCRIPT_DIR/double-pageup.sh" ] && check_file_sync "$SCRIPT_DIR/double-pageup.sh" "$HOME/.local/bin/double-pageup.sh" bin chmod_x
 
-# Task Manager tools
+# Task Manager executables
 for ttool in doing donetask todo rmtask edittask manage_tasks.py task-manager-gui.py; do
     [ -f "$SCRIPT_DIR/$ttool" ] && check_file_sync "$SCRIPT_DIR/$ttool" "$HOME/.local/share/bin/$ttool" task chmod_x
 done
 
-# Rofi, GTK, Dolphin, Kvantum, Swappy, Dunst
+# Rofi, GTK3/GTK4, Dolphin, Kvantum, Swappy, Dunst
 check_file_sync "$SCRIPT_DIR/dotfiles/rofi/styles/style_5.rasi" "$HOME/.config/rofi/styles/style_5.rasi" ui copy
 check_file_sync "$SCRIPT_DIR/dotfiles/rofi/clipboard.rasi" "$HOME/.config/rofi/clipboard.rasi" ui copy
 check_file_sync "$SCRIPT_DIR/dotfiles/rofi/rofi.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/rofi.dcol" ui copy
 check_file_sync "$SCRIPT_DIR/dotfiles/gtk/gtk3.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/gtk/gtk3.dcol" ui copy
 check_file_sync "$SCRIPT_DIR/dotfiles/gtk/gtk4.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/gtk/gtk4.dcol" ui copy
+[ -f "$SCRIPT_DIR/dotfiles/gtk/gtk4-user.css" ] && check_file_sync "$SCRIPT_DIR/dotfiles/gtk/gtk4-user.css" "$HOME/.config/gtk-4.0/gtk.css" ui copy
 check_file_sync "$SCRIPT_DIR/dotfiles/dolphin/dolphinrc" "$HOME/.config/dolphinrc" ui copy
 check_file_sync "$SCRIPT_DIR/dotfiles/dolphin/qt6ct.conf" "$HOME/.config/qt6ct/qt6ct.conf" ui copy
 check_file_sync "$SCRIPT_DIR/dotfiles/dolphin/kvconfig.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/kvantum/kvconfig.dcol" ui copy
@@ -370,6 +414,9 @@ check_file_sync "$SCRIPT_DIR/dotfiles/dolphin/kvantum.dcol" "$HOME/.config/hyde/
 check_file_sync "$SCRIPT_DIR/dotfiles/swappy/config" "$HOME/.config/swappy/config" swappy swappy_cfg
 check_file_sync "$SCRIPT_DIR/dotfiles/dunst/dunst.conf" "$HOME/.config/dunst/dunst.conf" dunst copy
 check_file_sync "$SCRIPT_DIR/dotfiles/dunst/dunst.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/dunst.dcol" dunst copy
+if [ ! -f "$HOME/.config/dunst/dunstrc" ]; then
+    NEED_DUNSTRC=true
+fi
 
 # VS Code settings
 if [ "$CHECK_VSCODE" = true ]; then
@@ -385,7 +432,7 @@ else
     SKIP_COUNT=$((SKIP_COUNT + 1))
 fi
 
-if [ ${#FILE_SYNC_DST[@]} -eq 0 ] && [ "$NEED_ANTIGRAVITY_FLAGS" = false ]; then
+if [ ${#FILE_SYNC_DST[@]} -eq 0 ] && [ "$NEED_ANTIGRAVITY_FLAGS" = false ] && [ "$NEED_DUNSTRC" = false ]; then
     echo -e "  ${GREEN}[SKIP]${NC} All dotfiles & scripts match the repo."
 else
     for i in "${!FILE_SYNC_DST[@]}"; do
@@ -395,12 +442,69 @@ else
         echo -e "  ${col}[${st}]${NC} (${FILE_SYNC_TAG[$i]}) ${FILE_SYNC_DST[$i]/#$HOME/\~}"
     done
     [ "$NEED_ANTIGRAVITY_FLAGS" = true ] && echo -e "  ${MAGENTA}[MISSING]${NC} ~/.config/antigravity{,-ide}-flags.conf"
+    [ "$NEED_DUNSTRC" = true ] && echo -e "  ${MAGENTA}[MISSING]${NC} ~/.config/dunst/dunstrc"
 fi
 
 #-------------------------------------------------------------------------------
-# 4. Check Zen Browser Theme
+# [3/10] Desktop App Launchers (.desktop entries)
 #-------------------------------------------------------------------------------
-echo -e "${BLUE}${BOLD}[3/7] Checking Zen Browser Charcoal theme...${NC}"
+echo -e "${BLUE}${BOLD}[3/10] Checking Desktop app launchers...${NC}"
+DESKTOP_NAMES=(monitor-layout-gui hypr-display-settings nightlight-gui)
+for dname in "${DESKTOP_NAMES[@]}"; do
+    dfile="$HOME/.local/share/applications/${dname}.desktop"
+    if [ ! -f "$dfile" ] || ! grep -q "$HOME/.local/share/bin/${dname}.py" "$dfile" 2>/dev/null; then
+        MISSING_DESKTOPS+=("$dname")
+    else
+        SKIP_COUNT=$((SKIP_COUNT + 1))
+    fi
+done
+if [ ${#MISSING_DESKTOPS[@]} -eq 0 ]; then
+    echo -e "  ${GREEN}[SKIP]${NC} All GUI desktop launchers are installed."
+else
+    echo -e "  ${MAGENTA}[MISSING]${NC} Desktop launchers: ${MISSING_DESKTOPS[*]}"
+fi
+
+#-------------------------------------------------------------------------------
+# [4/10] VS Code Extensions (dynamically parsed from restore_my_setup.sh)
+#-------------------------------------------------------------------------------
+echo -e "${BLUE}${BOLD}[4/10] Checking VS Code extensions...${NC}"
+if [ "$CHECK_VSCODE" = true ] && command -v code >/dev/null 2>&1; then
+    declare -A INSTALLED_EXTS=()
+    while IFS= read -r e; do
+        e="${e,,}"
+        [ -n "$e" ] && INSTALLED_EXTS["$e"]=1
+    done < <(code --list-extensions 2>/dev/null || true)
+
+    REPO_EXTS=()
+    if [ -f "$SCRIPT_DIR/restore_my_setup.sh" ]; then
+        while IFS= read -r ext; do
+            [ -n "$ext" ] && REPO_EXTS+=("$ext")
+        done < <(sed -n '/VSCODE_EXTS=(/,/^[[:space:]]*)/p' "$SCRIPT_DIR/restore_my_setup.sh" | grep -vE 'VSCODE_EXTS=\(|\)' | tr -s '[:space:]' '\n')
+    fi
+
+    EXT_OK=0
+    for ext in "${REPO_EXTS[@]}"; do
+        if [ -n "${INSTALLED_EXTS[${ext,,}]:-}" ]; then
+            EXT_OK=$((EXT_OK + 1))
+        else
+            MISSING_VSCODE_EXTS+=("$ext")
+        fi
+    done
+    SKIP_COUNT=$((SKIP_COUNT + EXT_OK))
+    if [ ${#MISSING_VSCODE_EXTS[@]} -eq 0 ]; then
+        echo -e "  ${GREEN}[SKIP]${NC} All ${EXT_OK}/${#REPO_EXTS[@]} VS Code extensions are already installed."
+    else
+        echo -e "  ${GREEN}[SKIP]${NC} ${EXT_OK}/${#REPO_EXTS[@]} extensions already installed."
+        echo -e "  ${YELLOW}[MISSING]${NC} ${#MISSING_VSCODE_EXTS[@]} extension(s): ${MISSING_VSCODE_EXTS[*]}"
+    fi
+else
+    echo -e "  ${DIM}[SKIP] VS Code extension check skipped.${NC}"
+fi
+
+#-------------------------------------------------------------------------------
+# [5/10] Zen Browser Charcoal Theme
+#-------------------------------------------------------------------------------
+echo -e "${BLUE}${BOLD}[5/10] Checking Zen Browser Charcoal theme...${NC}"
 ZEN_PROFILES=()
 for base in "$HOME/.config/zen" "$HOME/.zen"; do
     [ -d "$base" ] || continue
@@ -416,7 +520,7 @@ for base in "$HOME/.config/zen" "$HOME/.zen"; do
 done
 
 if [ ${#ZEN_PROFILES[@]} -eq 0 ]; then
-    if command -v zen-browser >/dev/null 2>&1 || [ -x /opt/zen-browser-bin/zen-bin ]; then
+    if command -v zen-browser >/dev/null 2>&1 || [ -x /opt/zen-browser-bin/zen-bin ] || printf '%s\n' "${MISSING_PKGS[@]}" | grep -qx "zen-browser-bin"; then
         NEED_ZEN_THEME=true
         echo -e "  ${MAGENTA}[MISSING]${NC} Zen Browser profile theme not pre-seeded yet."
     else
@@ -441,9 +545,9 @@ else
 fi
 
 #-------------------------------------------------------------------------------
-# 5. Check YapFast Onyx Glass Theme
+# [6/10] YapFast Onyx Glass Theme
 #-------------------------------------------------------------------------------
-echo -e "${BLUE}${BOLD}[4/7] Checking YapFast Onyx Glass theme...${NC}"
+echo -e "${BLUE}${BOLD}[6/10] Checking YapFast Onyx Glass theme...${NC}"
 YAP_SRC="$SCRIPT_DIR/dotfiles/yapfast/onyx-glass/theme.json"
 YAP_LOCK="$HOME/.local/share/yapfast/themes/lock.json"
 if [ -f "$YAP_SRC" ]; then
@@ -462,34 +566,79 @@ if [ -f "$YAP_SRC" ]; then
 fi
 
 #-------------------------------------------------------------------------------
-# 6. Check Fast Boot / Fast Shutdown & GPU Anti-Stutter
+# [7/10] Task Manager Shell Integration & Custom Wallpaper
 #-------------------------------------------------------------------------------
-echo -e "${BLUE}${BOLD}[5/7] Checking Fast Boot/Shutdown & GPU anti-stutter...${NC}"
+echo -e "${BLUE}${BOLD}[7/10] Checking Task Manager shell hooks & custom wallpaper...${NC}"
+if [ ! -f "$HOME/.config/fastfetch/tasks.txt" ]; then
+    NEED_TASK_HOOKS=true
+elif [ -f "$HOME/.config/fish/config.fish" ] && ! grep -q "functions -e todo doing" "$HOME/.config/fish/config.fish" 2>/dev/null; then
+    NEED_TASK_HOOKS=true
+else
+    SKIP_COUNT=$((SKIP_COUNT + 1))
+fi
+
+WALL_SRC=""
+[ -f "$SCRIPT_DIR/wallpapers/background_for_me.jpg" ] && WALL_SRC="$SCRIPT_DIR/wallpapers/background_for_me.jpg"
+[ -z "$WALL_SRC" ] && [ -f "$SCRIPT_DIR/background-for-me.jpg" ] && WALL_SRC="$SCRIPT_DIR/background-for-me.jpg"
+WALL_MISSING=false
+if [ -n "$WALL_SRC" ]; then
+    if [ ! -f "$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg" ]; then
+        WALL_MISSING=true
+        FILE_SYNC_SRC+=("$WALL_SRC")
+        FILE_SYNC_DST+=("$HOME/.config/hyde/themes/Gruvbox Retro/wallpapers/background_for_me.jpg")
+        FILE_SYNC_TAG+=(wallpaper)
+        FILE_SYNC_MODE+=(copy)
+        FILE_SYNC_STATUS+=(MISSING)
+    else
+        SKIP_COUNT=$((SKIP_COUNT + 1))
+    fi
+fi
+
+if [ "$NEED_TASK_HOOKS" = false ] && [ "$WALL_MISSING" = false ]; then
+    echo -e "  ${GREEN}[SKIP]${NC} Task Manager shell hooks & custom wallpaper are already in place."
+else
+    [ "$NEED_TASK_HOOKS" = true ] && echo -e "  ${MAGENTA}[MISSING]${NC} Task Manager shell integration / tasks.txt"
+    [ "$WALL_MISSING" = true ] && echo -e "  ${MAGENTA}[MISSING]${NC} Custom wallpaper background_for_me.jpg"
+fi
+
+#-------------------------------------------------------------------------------
+# [8/10] Fast Boot / Fast Shutdown, GPU Anti-Stutter, udev & Hybrid SDDM
+#-------------------------------------------------------------------------------
+echo -e "${BLUE}${BOLD}[8/10] Checking Fast Boot/Shutdown, GPU anti-stutter & udev rules...${NC}"
 if [ "$CHECK_SYS" = true ]; then
     FB_MISSING=()
-    [ -f /etc/systemd/system.conf.d/10-fast-shutdown.conf ] || FB_MISSING+=(system-timeout)
-    [ -f /etc/systemd/user.conf.d/10-fast-shutdown.conf ]   || FB_MISSING+=(user-timeout)
+    [ -f /etc/systemd/system.conf.d/10-fast-shutdown.conf ]     || FB_MISSING+=(system-timeout)
+    [ -f /etc/systemd/user.conf.d/10-fast-shutdown.conf ]       || FB_MISSING+=(user-timeout)
     [ -f /etc/systemd/user/wayland-wm@.service.d/timeout.conf ] || FB_MISSING+=(hypr-exit-timeout)
-    if [ "$GPU_VENDOR" = "NVIDIA" ]; then
+    [ -f /etc/udev/rules.d/81-gamesir-no-libinput-spam.rules ]  || FB_MISSING+=(gamesir-udev)
+    if [ "$HAS_NVIDIA" = true ]; then
         [ -f /etc/modprobe.d/nvidia.conf ]             || FB_MISSING+=(nvidia-modprobe)
         [ -f /etc/udev/rules.d/80-nvidia-pm.rules ]    || FB_MISSING+=(nvidia-pm-udev)
         [ -x /usr/local/bin/nvidia-clock-floor.sh ]    || FB_MISSING+=(nvidia-clock-floor)
     fi
-    if [ ${#FB_MISSING[@]} -eq 0 ]; then
+    if [ "$IS_HYBRID_LAPTOP" = true ] && [ -f /usr/share/sddm/scripts/Xsetup ]; then
+        if ! grep -q "setprovideroutputsource" /usr/share/sddm/scripts/Xsetup 2>/dev/null; then
+            NEED_HYBRID_SDDM=true
+        else
+            SKIP_COUNT=$((SKIP_COUNT + 1))
+        fi
+    fi
+
+    if [ ${#FB_MISSING[@]} -eq 0 ] && [ "$NEED_HYBRID_SDDM" = false ]; then
         SKIP_COUNT=$((SKIP_COUNT + 1))
-        echo -e "  ${GREEN}[SKIP]${NC} Fast Boot/Shutdown & ${GPU_VENDOR} anti-stutter already configured."
+        echo -e "  ${GREEN}[SKIP]${NC} Fast Boot/Shutdown, udev & ${GPU_VENDOR} anti-stutter already configured."
     else
-        NEED_FAST_BOOT=true
-        echo -e "  ${MAGENTA}[MISSING]${NC} Fast Boot/GPU items: ${FB_MISSING[*]}"
+        [ ${#FB_MISSING[@]} -gt 0 ] && NEED_FAST_BOOT=true && echo -e "  ${MAGENTA}[MISSING]${NC} Fast Boot/GPU/udev items: ${FB_MISSING[*]}"
+        [ "$NEED_HYBRID_SDDM" = true ] && echo -e "  ${MAGENTA}[MISSING]${NC} Hybrid laptop SDDM Xsetup provider output patch"
     fi
 else
     echo -e "  ${DIM}[SKIP] System check disabled (--no-sys).${NC}"
 fi
 
 #-------------------------------------------------------------------------------
-# 7. Check Arabic Keyboard Layout & Core Services
+# [9/10] Arabic Keyboard Layout (thal_bksl)
 #-------------------------------------------------------------------------------
-echo -e "${BLUE}${BOLD}[6/7] Checking Arabic keyboard layout (thal_bksl)...${NC}"
+echo -e "${BLUE}${BOLD}[9/10] Checking Arabic keyboard layout (thal_bksl)...${NC}"
 if [ "$CHECK_SYS" = true ]; then
     if [ -f /usr/share/X11/xkb/symbols/ara ] && grep -q "thal_bksl" /usr/share/X11/xkb/symbols/ara 2>/dev/null; then
         SKIP_COUNT=$((SKIP_COUNT + 1))
@@ -502,7 +651,10 @@ else
     echo -e "  ${DIM}[SKIP] System check disabled (--no-sys).${NC}"
 fi
 
-echo -e "${BLUE}${BOLD}[7/7] Checking core systemd services...${NC}"
+#-------------------------------------------------------------------------------
+# [10/10] Core Systemd Services
+#-------------------------------------------------------------------------------
+echo -e "${BLUE}${BOLD}[10/10] Checking core systemd services...${NC}"
 if [ "$CHECK_SYS" = true ]; then
     for svc in NetworkManager bluetooth sddm ananicy-cpp; do
         if systemctl list-unit-files "${svc}.service" >/dev/null 2>&1; then
@@ -525,12 +677,15 @@ fi
 #-------------------------------------------------------------------------------
 # Summary & Confirmation
 #-------------------------------------------------------------------------------
-TOTAL_CHANGES=$(( ${#MISSING_PKGS[@]} + ${#FILE_SYNC_DST[@]} + ${#NEED_SERVICES[@]} ))
+TOTAL_CHANGES=$(( ${#MISSING_PKGS[@]} + ${#FILE_SYNC_DST[@]} + ${#MISSING_DESKTOPS[@]} + ${#MISSING_VSCODE_EXTS[@]} + ${#NEED_SERVICES[@]} ))
 [ "$NEED_ZEN_THEME" = true ]         && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
 [ "$NEED_YAPFAST_THEME" = true ]     && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
+[ "$NEED_TASK_HOOKS" = true ]        && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
 [ "$NEED_FAST_BOOT" = true ]         && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
+[ "$NEED_HYBRID_SDDM" = true ]       && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
 [ "$NEED_ARABIC_KB" = true ]         && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
 [ "$NEED_ANTIGRAVITY_FLAGS" = true ] && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
+[ "$NEED_DUNSTRC" = true ]           && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
 
 echo -e "\n${CYAN}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e "  ${GREEN}${BOLD}Skipped (already OK):${NC} ${SKIP_COUNT}"
@@ -583,9 +738,9 @@ if [ ${#MISSING_PKGS[@]} -gt 0 ]; then
     command -v fc-cache >/dev/null 2>&1 && fc-cache -f >/dev/null 2>&1 || true
 fi
 
-# B. Missing / outdated dotfiles & scripts
+# B. Missing / outdated dotfiles, scripts & wallpaper
 if [ ${#FILE_SYNC_DST[@]} -gt 0 ]; then
-    echo -e "\n${CYAN}${BOLD}[+] Syncing ${#FILE_SYNC_DST[@]} missing/outdated config file(s)...${NC}"
+    echo -e "\n${CYAN}${BOLD}[+] Syncing ${#FILE_SYNC_DST[@]} missing/outdated file(s)...${NC}"
     for i in "${!FILE_SYNC_DST[@]}"; do
         src="${FILE_SYNC_SRC[$i]}"
         dst="${FILE_SYNC_DST[$i]}"
@@ -614,31 +769,100 @@ if [ "$NEED_ANTIGRAVITY_FLAGS" = true ]; then
     echo -e "  ${GREEN}[UPDATED]${NC} ~/.config/antigravity{,-ide}-flags.conf"
 fi
 
-# D. Zen Browser theme
+# D. Desktop launchers
+if [ ${#MISSING_DESKTOPS[@]} -gt 0 ]; then
+    echo -e "\n${CYAN}${BOLD}[+] Deploying ${#MISSING_DESKTOPS[@]} missing desktop launcher(s)...${NC}"
+    mkdir -p "$HOME/.local/share/applications"
+    for dname in "${MISSING_DESKTOPS[@]}"; do
+        case "$dname" in
+            monitor-layout-gui)
+                cat << EOF > "$HOME/.local/share/applications/monitor-layout-gui.desktop"
+[Desktop Entry]
+Name=Monitor Layout & Alignment
+Comment=Arrange Left and Right monitors independently above or below Center screen
+Exec=python3 $HOME/.local/share/bin/monitor-layout-gui.py
+Icon=preferences-desktop-display
+Terminal=false
+Type=Application
+Categories=Settings;HardwareSettings;
+EOF
+                ;;
+            hypr-display-settings)
+                cat << EOF > "$HOME/.local/share/applications/hypr-display-settings.desktop"
+[Desktop Entry]
+Name=Display & Mouse Settings
+Comment=Adjust screen resolution, refresh rate, system zoom, and mouse sensitivity
+Exec=python3 $HOME/.local/share/bin/hypr-display-settings.py
+Icon=video-display
+Terminal=false
+Type=Application
+Categories=Settings;HardwareSettings;
+EOF
+                ;;
+            nightlight-gui)
+                cat << EOF > "$HOME/.local/share/applications/nightlight-gui.desktop"
+[Desktop Entry]
+Name=Night Light
+Comment=Adjust display color temperature and brightness (hyprsunset)
+Exec=python3 $HOME/.local/share/bin/nightlight-gui.py
+Icon=night-light
+Terminal=false
+Type=Application
+Categories=Settings;HardwareSettings;
+EOF
+                ;;
+        esac
+        chmod +x "$HOME/.local/share/applications/${dname}.desktop"
+        echo -e "  ${GREEN}[UPDATED]${NC} ~/.local/share/applications/${dname}.desktop"
+    done
+fi
+
+# E. Missing VS Code extensions
+if [ ${#MISSING_VSCODE_EXTS[@]} -gt 0 ] && command -v code >/dev/null 2>&1; then
+    echo -e "\n${CYAN}${BOLD}[+] Installing ${#MISSING_VSCODE_EXTS[@]} missing VS Code extension(s)...${NC}"
+    for ext in "${MISSING_VSCODE_EXTS[@]}"; do
+        echo -e "  - Installing: ${CYAN}$ext${NC}..."
+        code --install-extension "$ext" --force >/dev/null 2>&1 || echo -e "${YELLOW}[WARN] Could not install extension: $ext${NC}"
+    done
+fi
+
+# F. Zen Browser theme
 if [ "$NEED_ZEN_THEME" = true ] && [ -f "$SCRIPT_DIR/setup-zen-browser-theme.sh" ]; then
     echo -e "\n${CYAN}${BOLD}[+] Updating Zen Browser theme...${NC}"
     bash "$SCRIPT_DIR/setup-zen-browser-theme.sh"
 fi
 
-# E. YapFast Onyx Glass theme
+# G. YapFast Onyx Glass theme
 if [ "$NEED_YAPFAST_THEME" = true ] && command -v yapfast >/dev/null 2>&1 && [ -d "$SCRIPT_DIR/dotfiles/yapfast/onyx-glass" ]; then
     echo -e "\n${CYAN}${BOLD}[+] Installing/updating YapFast Onyx Glass theme...${NC}"
     yapfast theme install "$SCRIPT_DIR/dotfiles/yapfast/onyx-glass" || true
 fi
 
-# F. Fast Boot / GPU Anti-Stutter
+# H. Task Manager hooks
+if [ "$NEED_TASK_HOOKS" = true ] && [ -f "$SCRIPT_DIR/setup-task-manager.sh" ]; then
+    echo -e "\n${CYAN}${BOLD}[+] Applying Task Manager shell integration...${NC}"
+    bash "$SCRIPT_DIR/setup-task-manager.sh" || true
+fi
+
+# I. Fast Boot / GPU Anti-Stutter / udev
 if [ "$NEED_FAST_BOOT" = true ] && [ -f "$SCRIPT_DIR/setup-fast-boot-shutdown.sh" ]; then
-    echo -e "\n${CYAN}${BOLD}[+] Applying missing Fast Boot/Shutdown & GPU tweaks...${NC}"
+    echo -e "\n${CYAN}${BOLD}[+] Applying missing Fast Boot/Shutdown, udev & GPU tweaks...${NC}"
     bash "$SCRIPT_DIR/setup-fast-boot-shutdown.sh"
 fi
 
-# G. Arabic Keyboard
+# J. Hybrid Laptop SDDM Xsetup patch
+if [ "$NEED_HYBRID_SDDM" = true ] && [ -f /usr/share/sddm/scripts/Xsetup ]; then
+    echo -e "\n${CYAN}${BOLD}[+] Patching /usr/share/sddm/scripts/Xsetup for hybrid laptop...${NC}"
+    sudo sed -i '2a xrandr --setprovideroutputsource 1 0 2>/dev/null || true\nxrandr --auto 2>/dev/null || true' /usr/share/sddm/scripts/Xsetup
+fi
+
+# K. Arabic Keyboard
 if [ "$NEED_ARABIC_KB" = true ] && [ -f "$SCRIPT_DIR/setup_arabic_keyboard.sh" ]; then
     echo -e "\n${CYAN}${BOLD}[+] Installing custom Arabic keyboard layout (thal_bksl)...${NC}"
     bash "$SCRIPT_DIR/setup_arabic_keyboard.sh"
 fi
 
-# H. Services
+# L. Services
 if [ ${#NEED_SERVICES[@]} -gt 0 ]; then
     echo -e "\n${CYAN}${BOLD}[+] Enabling disabled services: ${NEED_SERVICES[*]}...${NC}"
     for svc in "${NEED_SERVICES[@]}"; do
@@ -656,8 +880,11 @@ if [ "$CHANGED_UI" = true ]; then
     command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 fi
 
-if [ "$CHANGED_DUNST" = true ] && [ -f "$HOME/.config/dunst/dunst.conf" ]; then
-    if [ -f "$HOME/.config/dunst/wallbash.conf" ]; then
+if [ "$CHANGED_DUNST" = true ] || [ "$NEED_DUNSTRC" = true ]; then
+    if [ -f "$SCRIPT_DIR/setup-notifications-theme.py" ]; then
+        python3 "$SCRIPT_DIR/setup-notifications-theme.py" --auto >/dev/null 2>&1 || true
+    fi
+    if [ -f "$HOME/.config/dunst/dunst.conf" ] && [ -f "$HOME/.config/dunst/wallbash.conf" ]; then
         envsubst < "$HOME/.config/dunst/dunst.conf" > "$HOME/.config/dunst/dunstrc"
         envsubst < "$HOME/.config/dunst/wallbash.conf" >> "$HOME/.config/dunst/dunstrc"
     fi

@@ -155,6 +155,12 @@ else
     sudo systemctl daemon-reload
 fi
 
+# Prevent phantom HID keyboard/mouse reconnect spam on GameSir-Tegenaria Lite (3537:1093)
+sudo tee /etc/udev/rules.d/81-gamesir-no-libinput-spam.rules >/dev/null << 'EOF'
+SUBSYSTEM=="input", ATTRS{idVendor}=="3537", ATTRS{idProduct}=="1093", ENV{ID_INPUT_JOYSTICK}!="1", ENV{LIBINPUT_IGNORE_DEVICE}="1"
+EOF
+sudo udevadm control --reload-rules 2>/dev/null || true
+
 systemctl --user daemon-reload 2>/dev/null || true
 
 echo -e "${GREEN}${BOLD}[OK] Fast Boot, Fast Shutdown & Anti-Stutter optimizations applied!${NC}"
