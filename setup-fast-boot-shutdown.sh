@@ -59,20 +59,9 @@ EOF
     fi
 fi
 
-# 3. Bootloader speedup (Limine if installed; preserves all OS/Windows entries)
-echo -e "${CYAN}[3/5] Checking bootloader timeout and kernel splash flags...${NC}"
-if [ -f /etc/default/limine ]; then
-    if grep -q " splash" /etc/default/limine; then
-        sudo sed -i 's/ splash / /g; s/ splash"/"/g' /etc/default/limine
-        if command -v limine-update >/dev/null 2>&1; then
-            sudo limine-update || true
-        fi
-    fi
-fi
-
-if sudo test -f /boot/limine.conf; then
-    sudo sed -i 's/^timeout: .*/timeout: 1/' /boot/limine.conf || true
-fi
+# 3. Bootloader safety (NEVER modify /etc/default/limine, /boot/limine.conf, or run limine-update automatically
+#    so dual-boot Windows / custom EFI entries and boot timeout are always 100% preserved)
+echo -e "${CYAN}[3/5] Preserving bootloader config & dual-boot entries (untouched for safety)...${NC}"
 
 # 4. CPU performance profile (when power-profiles-daemon is available)
 echo -e "${CYAN}[4/5] Setting responsive CPU performance profile...${NC}"
