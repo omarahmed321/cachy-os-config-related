@@ -21,7 +21,7 @@
   },
   "variants": {
     "dark": {
-      "base": "void",
+      "base": "yap",
       "colours": {
         "rail": "#000000",
         "sidebar": "#050507",

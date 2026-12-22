@@ -115,13 +115,13 @@ GPU_VENDOR="Unknown"
 HAS_NVIDIA=false
 HAS_IGPU=false
 if command -v lspci >/dev/null 2>&1; then
-    lspci | grep -qiE "VGA.*NVIDIA|3D.*NVIDIA" && HAS_NVIDIA=true
-    lspci | grep -qiE "VGA.*(AMD|ATI|Intel)|3D.*(AMD|Intel)" && HAS_IGPU=true
+    lspci | grep -qiE "(VGA|3D|Display).*NVIDIA" && HAS_NVIDIA=true
+    lspci | grep -qiE "(VGA|3D|Display).*(AMD|ATI|Intel)" && HAS_IGPU=true
     if [ "$HAS_NVIDIA" = true ]; then
         GPU_VENDOR="NVIDIA"
-    elif lspci | grep -qiE "VGA.*AMD|VGA.*ATI|3D.*AMD"; then
+    elif lspci | grep -qiE "(VGA|3D|Display).*(AMD|ATI)"; then
         GPU_VENDOR="AMD"
-    elif lspci | grep -qiE "VGA.*Intel|3D.*Intel"; then
+    elif lspci | grep -qiE "(VGA|3D|Display).*Intel"; then
         GPU_VENDOR="Intel"
     fi
 fi
@@ -320,7 +320,7 @@ if [ "$CHECK_PKGS" = true ]; then
             hyprland)              pkg_installed_any hyprland hyprland-git && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             code)                  pkg_installed_any code visual-studio-code-bin vscodium-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             zen-browser-bin)       pkg_installed_any zen-browser-bin zen-browser zen-browser-avx2-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
-            yapfast-bin)           pkg_installed_any yapfast-bin yapfast yapfast-git && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
+            yapfast-bin)           pkg_installed_any yapfast-bin yapfast yapfast-git yapfast-nightly-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             claude-desktop)        pkg_installed_any claude-desktop claude-desktop-bin claude-desktop-native && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             awww)                  pkg_installed_any awww awww-git swww swww-git && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             rofi)                  pkg_installed_any rofi rofi-wayland && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
@@ -355,7 +355,7 @@ check_file_sync "$SCRIPT_DIR/dotfiles/hypr/userprefs.conf" "$HOME/.config/hypr/u
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/themes/theme.conf" "$HOME/.config/hypr/themes/theme.conf" hypr copy
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/animations.conf" "$HOME/.config/hypr/animations.conf" hypr copy
 check_file_sync "$SCRIPT_DIR/dotfiles/hypr/keybindings.conf" "$HOME/.config/hypr/keybindings.conf" hypr copy
-if [ "$HAS_NVIDIA" = true ] && [ -f "$SCRIPT_DIR/dotfiles/hypr/nvidia.conf" ]; then
+if [ "$HAS_NVIDIA" = true ] && [ "$IS_HYBRID_LAPTOP" = false ] && [ -f "$SCRIPT_DIR/dotfiles/hypr/nvidia.conf" ]; then
     check_file_sync "$SCRIPT_DIR/dotfiles/hypr/nvidia.conf" "$HOME/.config/hypr/nvidia.conf" hypr copy
 fi
 if [ -d "$SCRIPT_DIR/dotfiles/hypr/animations" ]; then
@@ -413,7 +413,7 @@ check_file_sync "$SCRIPT_DIR/dotfiles/dolphin/kvconfig.dcol" "$HOME/.config/hyde
 check_file_sync "$SCRIPT_DIR/dotfiles/dolphin/kvantum.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/kvantum/kvantum.dcol" ui copy
 check_file_sync "$SCRIPT_DIR/dotfiles/swappy/config" "$HOME/.config/swappy/config" swappy swappy_cfg
 check_file_sync "$SCRIPT_DIR/dotfiles/dunst/dunst.conf" "$HOME/.config/dunst/dunst.conf" dunst copy
-check_file_sync "$SCRIPT_DIR/dotfiles/dunst/dunst.dcol" "$HOME/.config/hyde/wallbash/Wall-Dcol/dunst.dcol" dunst copy
+check_file_sync "$SCRIPT_DIR/dotfiles/dunst/dunst.dcol" "$HOME/.config/hyde/wallbash/Wall-Ways/notification/dunst.dcol" dunst copy
 if [ ! -f "$HOME/.config/dunst/dunstrc" ]; then
     NEED_DUNSTRC=true
 fi
@@ -901,7 +901,11 @@ if [ "$CHANGED_WAYBAR" = true ] && [ -n "${WAYLAND_DISPLAY:-}" ]; then
     echo -e "${CYAN}[*] Restarting Waybar to apply updates...${NC}"
     killall waybar 2>/dev/null || true
     sleep 0.3
-    nohup waybar --config "$HOME/.config/waybar/config.jsonc" --style "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
+    if [ "$IS_HYPRLAND" = true ]; then
+        /usr/bin/hyprctl dispatch exec "waybar --config $HOME/.config/waybar/config.jsonc --style $HOME/.config/waybar/style.css" >/dev/null 2>&1 || true
+    else
+        nohup waybar --config "$HOME/.config/waybar/config.jsonc" --style "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
+    fi
 fi
 
 if [ "$CHANGED_HYPR" = true ] && [ "$IS_HYPRLAND" = true ]; then
