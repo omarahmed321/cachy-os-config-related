@@ -64,7 +64,7 @@ fi
 #    when supported, preventing Windows reboot/recovery loops and BitLocker PCR4 triggers on dual-boot machines)
 echo -e "${CYAN}[3/5] Checking bootloader config & preserving dual-boot entries...${NC}"
 LIMINE_CONF=""
-for cand in /boot/limine.conf /boot/efi/limine.conf /efi/limine.conf; do
+for cand in /boot/limine.conf /boot/limine/limine.conf /boot/efi/limine.conf /efi/limine.conf; do
     if sudo test -f "$cand" 2>/dev/null; then
         LIMINE_CONF="$cand"
         break
@@ -73,10 +73,16 @@ done
 
 if [ -n "$LIMINE_CONF" ] && command -v efibootmgr >/dev/null 2>&1; then
     WIN_EFI_LABEL="$(efibootmgr 2>/dev/null | sed -n 's/^Boot[0-9A-Fa-f]\{4\}\* \(Windows Boot Manager\).*/\1/p' | head -n1 || true)"
-    LIMINE_EFI="$(dirname "$LIMINE_CONF")/EFI/limine/limine_x64.efi"
+    ESP_ROOT="$(dirname "$LIMINE_CONF")"
+    [ "$(basename "$ESP_ROOT")" = "limine" ] && ESP_ROOT="$(dirname "$ESP_ROOT")"
+    LIMINE_EFI="$(sudo find "$ESP_ROOT" -maxdepth 4 -type f \( -iname "limine_x64.efi" -o -iname "BOOTX64.EFI" \) 2>/dev/null | while IFS= read -r f; do
+        if sudo grep -qa "efi_boot_entry" "$f" 2>/dev/null; then
+            echo "$f"
+            break
+        fi
+    done || true)"
     if [ -n "$WIN_EFI_LABEL" ] \
-       && sudo test -f "$LIMINE_EFI" 2>/dev/null \
-       && sudo grep -qa "efi_boot_entry" "$LIMINE_EFI" 2>/dev/null \
+       && [ -n "$LIMINE_EFI" ] \
        && sudo grep -q "Windows Boot Manager" "$LIMINE_CONF" 2>/dev/null; then
         sudo python3 - "$LIMINE_CONF" "$WIN_EFI_LABEL" << 'PYEOF'
 from pathlib import Path
@@ -84,20 +90,46 @@ import re, shutil, sys
 
 conf = Path(sys.argv[1])
 label = sys.argv[2]
-text = conf.read_text(encoding="utf-8")
+lines = conf.read_text(encoding="utf-8").splitlines(keepends=True)
 
-pattern = re.compile(
-    r"(/{1,2}Windows Boot Manager\n)\s*protocol:\s*(?:efi|efi_chainload|uefi)\n\s*(?:path|image_path):\s*[^\n]+",
-    re.MULTILINE,
-)
-new_text, count = pattern.subn(
-    rf"\1\tprotocol: efi_boot_entry\n\tentry: {label}",
-    text,
-)
-if count > 0:
+out = []
+i = 0
+changed = 0
+while i < len(lines):
+    line = lines[i]
+    if re.match(r"^\s*/+Windows Boot Manager\s*$", line):
+        # Collect this entry's block until next entry header or blank line
+        block = [line]
+        j = i + 1
+        while j < len(lines) and not re.match(r"^\s*/", lines[j]) and lines[j].strip() != "":
+            block.append(lines[j])
+            j += 1
+        block_text = "".join(block)
+        if re.search(r"^\s*protocol:\s*(?:efi|efi_chainload|uefi)\s*$", block_text, re.MULTILINE):
+            # Preserve header and any comment lines; replace protocol/path with efi_boot_entry
+            new_block = [block[0]]
+            indent = "\t"
+            for bl in block[1:]:
+                m = re.match(r"^(\s*)(protocol|path|image_path)\s*:", bl)
+                if m:
+                    indent = m.group(1) or "\t"
+                    continue
+                new_block.append(bl)
+            new_block.append(f"{indent}protocol: efi_boot_entry\n")
+            new_block.append(f"{indent}entry: {label}\n")
+            out.extend(new_block)
+            changed += 1
+        else:
+            out.extend(block)
+        i = j
+    else:
+        out.append(line)
+        i += 1
+
+if changed > 0:
     shutil.copy2(conf, str(conf) + ".bak_pre_winfix")
-    conf.write_text(new_text, encoding="utf-8")
-    print(f"    [OK] Upgraded {count} Windows Boot Manager entry to native UEFI efi_boot_entry (fixes reboot/recovery loop).")
+    conf.write_text("".join(out), encoding="utf-8")
+    print(f"    [OK] Upgraded {changed} Windows Boot Manager entry to native UEFI efi_boot_entry (fixes reboot/recovery loop).")
 PYEOF
     fi
 fi
