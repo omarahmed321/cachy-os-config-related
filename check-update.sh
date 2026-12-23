@@ -530,9 +530,12 @@ else
     for zp in "${ZEN_PROFILES[@]}"; do
         if [ ! -f "$zp/chrome/userChrome.css" ] \
            || ! grep -q "zen-compact-mode-toolbar-background" "$zp/chrome/userChrome.css" 2>/dev/null \
+           || ! grep -q "\.zen-browser-generic-background::after" "$zp/chrome/userChrome.css" 2>/dev/null \
            || ! grep -q "#426B3A" "$zp/chrome/userChrome.css" 2>/dev/null \
            || [ ! -f "$zp/user.js" ] \
            || ! grep -q '"zen.view.use-single-toolbar", false' "$zp/user.js" 2>/dev/null \
+           || ! grep -q '"zen.theme.acrylic-sidebar", false' "$zp/user.js" 2>/dev/null \
+           || ([ -f "$zp/chrome/zen-themes.css" ] && grep -qE "Hide Toolbar|mod\.devdinc\.hide-navbar" "$zp/chrome/zen-themes.css" 2>/dev/null) \
            || [ ! -f "$zp/customKeys.json" ]; then
             NEED_ZEN_THEME=true
             echo -e "  ${YELLOW}[OUTDATED]${NC} Zen profile: $(basename "$zp")"

@@ -81,20 +81,37 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
         echo -e "Configuring Zen Browser profile: ${CYAN}$(basename "$profile")${NC}"
         mkdir -p "$profile/chrome"
 
-        # 1. Write userChrome.css (Neutral Dark Charcoal #141619 Shell + Clean Web Content Viewport)
+        # 0. Remove legacy/broken Hide Toolbar mod (causes severe sidebar transition lag & margin glitches)
+        if [ -d "$profile/chrome/zen-themes/e34745fd-2b7f-4c16-b03a-6e29e5c3f20a" ]; then
+            rm -rf "$profile/chrome/zen-themes/e34745fd-2b7f-4c16-b03a-6e29e5c3f20a"
+        fi
+        if [ -f "$profile/chrome/zen-themes.css" ] && grep -qE "Hide Toolbar|mod\.devdinc\.hide-navbar" "$profile/chrome/zen-themes.css" 2>/dev/null; then
+            cat << 'ZENCLEANMODS' > "$profile/chrome/zen-themes.css"
+/* Zen Mods cleaned by setup-zen-browser-theme.sh */
+ZENCLEANMODS
+        fi
+
+        # 1. Write userChrome.css (Neutral Dark Charcoal #141619 Shell + Smooth Native Compact Animations)
         cat << 'ZENCHROME' > "$profile/chrome/userChrome.css"
 /*
- * Zen Browser - Glassy UI Chrome & Clean Web Content Viewport
+ * Zen Browser - Glassy UI Chrome & Clean Web Content Viewport (Zen 1.25+ compatible)
  */
 
 /* Window, Topbar & Sidebar Shell — Seamless Neutral Dark Charcoal (#141619) */
-:root {
+:root,
+#zen-browser-background,
+#zen-toolbar-background,
+.zen-browser-generic-background,
+.zen-toolbar-background {
     --zen-main-browser-background: #141619 !important;
+    --zen-main-browser-background-old: #141619 !important;
     --zen-main-browser-background-toolbar: #141619 !important;
+    --zen-main-browser-background-toolbar-old: #141619 !important;
+    --zen-navigator-toolbox-background: transparent !important;
     --zen-themed-toolbar-bg: #141619 !important;
     --zen-themed-toolbar-bg-transparent: #141619 !important;
     --zen-compact-mode-toolbar-background: #141619 !important;
-    --zen-compact-mode-toolbar-acrylic-background: rgba(20, 22, 25, 0.92) !important;
+    --zen-compact-mode-toolbar-acrylic-background: rgba(20, 22, 25, 0.94) !important;
     --zen-primary-color: #141619 !important;
     --zen-colors-primary: #141619 !important;
     --zen-colors-secondary: #1b1e22 !important;
@@ -105,22 +122,46 @@ if [ ${#ZEN_PROFILES[@]} -gt 0 ]; then
     --toolbox-bgcolor-inactive: #141619 !important;
 }
 
-/* Kill Zen's built-in navy/purple workspace gradient layers */
+/* Override Zen 1.25+ inline gradient & acrylic blur pseudo-layers (prevents sidebar lag + navy tint) */
 #zen-main-app-wrapper::before,
 #zen-main-app-wrapper::after,
 #zen-browser-background,
-.zen-browser-generic-background {
+#zen-browser-background::before,
+#zen-browser-background::after,
+#zen-toolbar-background,
+#zen-toolbar-background::before,
+#zen-toolbar-background::after,
+.zen-browser-generic-background,
+.zen-browser-generic-background::before,
+.zen-browser-generic-background::after,
+.zen-toolbar-background,
+.zen-toolbar-background::before,
+.zen-toolbar-background::after {
     background: #141619 !important;
     background-color: #141619 !important;
     background-image: none !important;
-    opacity: 1 !important;
+    backdrop-filter: none !important;
+}
+
+.zen-browser-grain {
+    display: none !important;
 }
 
 :root,
 body,
 #main-window,
+#zen-main-app-wrapper {
+    background-color: #141619 !important;
+    background: #141619 !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+/* Keep chrome containers transparent over #zen-browser-background / .zen-toolbar-background
+   so normal mode & floating compact mode stay seamless with zero boxy edges or color seams */
 #browser,
-#zen-main-app-wrapper,
 #zen-appcontent-wrapper,
 #zen-tabbox-wrapper,
 #navigator-toolbox,
@@ -132,8 +173,8 @@ body,
 #zen-appcontent-navbar-container,
 #zen-sidebar-top-buttons,
 #zen-sidebar-web-panel-wrapper {
-    background-color: #141619 !important;
-    background: #141619 !important;
+    background-color: transparent !important;
+    background: transparent !important;
     background-image: none !important;
     border: none !important;
     box-shadow: none !important;
@@ -222,6 +263,10 @@ user_pref("zen.view.compact.hide-toolbar", true);
 user_pref("zen.view.compact.hide-tabbar", true);
 user_pref("zen.view.compact.animate-sidebar", true);
 
+// Disable heavy software/WebRender 42px acrylic blur on sidebar (Hyprland already blurs natively on GPU)
+user_pref("zen.theme.acrylic-sidebar", false);
+user_pref("mod.devdinc.hide-navbar.animation.enabled", false);
+
 // Disable the hover-to-reveal sidebar and toolbar in compact mode
 user_pref("zen.view.compact.show-sidebar-and-toolbar-on-hover", false);
 
@@ -283,6 +328,8 @@ ZENKEYS
             set_pref_in_file "$PREFS_FILE" "zen.view.compact.hide-toolbar" "true"
             set_pref_in_file "$PREFS_FILE" "zen.view.compact.hide-tabbar" "true"
             set_pref_in_file "$PREFS_FILE" "zen.view.compact.animate-sidebar" "true"
+            set_pref_in_file "$PREFS_FILE" "zen.theme.acrylic-sidebar" "false"
+            set_pref_in_file "$PREFS_FILE" "mod.devdinc.hide-navbar.animation.enabled" "false"
             set_pref_in_file "$PREFS_FILE" "zen.view.compact.show-sidebar-and-toolbar-on-hover" "false"
             set_pref_in_file "$PREFS_FILE" "zen.theme.content-element-separation" "0"
             set_pref_in_file "$PREFS_FILE" "zen.view.sidebar-expanded" "false"
