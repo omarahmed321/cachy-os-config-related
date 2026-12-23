@@ -59,9 +59,48 @@ EOF
     fi
 fi
 
-# 3. Bootloader safety (NEVER modify /etc/default/limine, /boot/limine.conf, or run limine-update automatically
-#    so dual-boot Windows / custom EFI entries and boot timeout are always 100% preserved)
-echo -e "${CYAN}[3/5] Preserving bootloader config & dual-boot entries (untouched for safety)...${NC}"
+# 3. Bootloader safety (NEVER modify /etc/default/limine, timeout, or run limine-update automatically;
+#    only upgrade Limine's Windows Boot Manager entry from direct EFI chainload -> native UEFI efi_boot_entry
+#    when supported, preventing Windows reboot/recovery loops and BitLocker PCR4 triggers on dual-boot machines)
+echo -e "${CYAN}[3/5] Checking bootloader config & preserving dual-boot entries...${NC}"
+LIMINE_CONF=""
+for cand in /boot/limine.conf /boot/efi/limine.conf /efi/limine.conf; do
+    if sudo test -f "$cand" 2>/dev/null; then
+        LIMINE_CONF="$cand"
+        break
+    fi
+done
+
+if [ -n "$LIMINE_CONF" ] && command -v efibootmgr >/dev/null 2>&1; then
+    WIN_EFI_LABEL="$(efibootmgr 2>/dev/null | sed -n 's/^Boot[0-9A-Fa-f]\{4\}\* \(Windows Boot Manager\).*/\1/p' | head -n1 || true)"
+    LIMINE_EFI="$(dirname "$LIMINE_CONF")/EFI/limine/limine_x64.efi"
+    if [ -n "$WIN_EFI_LABEL" ] \
+       && sudo test -f "$LIMINE_EFI" 2>/dev/null \
+       && sudo grep -qa "efi_boot_entry" "$LIMINE_EFI" 2>/dev/null \
+       && sudo grep -q "Windows Boot Manager" "$LIMINE_CONF" 2>/dev/null; then
+        sudo python3 - "$LIMINE_CONF" "$WIN_EFI_LABEL" << 'PYEOF'
+from pathlib import Path
+import re, shutil, sys
+
+conf = Path(sys.argv[1])
+label = sys.argv[2]
+text = conf.read_text(encoding="utf-8")
+
+pattern = re.compile(
+    r"(/{1,2}Windows Boot Manager\n)\s*protocol:\s*(?:efi|efi_chainload|uefi)\n\s*(?:path|image_path):\s*[^\n]+",
+    re.MULTILINE,
+)
+new_text, count = pattern.subn(
+    rf"\1\tprotocol: efi_boot_entry\n\tentry: {label}",
+    text,
+)
+if count > 0:
+    shutil.copy2(conf, str(conf) + ".bak_pre_winfix")
+    conf.write_text(new_text, encoding="utf-8")
+    print(f"    [OK] Upgraded {count} Windows Boot Manager entry to native UEFI efi_boot_entry (fixes reboot/recovery loop).")
+PYEOF
+    fi
+fi
 
 # 4. CPU performance profile (when power-profiles-daemon is available)
 echo -e "${CYAN}[4/5] Setting responsive CPU performance profile...${NC}"
