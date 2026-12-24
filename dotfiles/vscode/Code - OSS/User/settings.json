@@ -64,6 +64,7 @@
   "java.debug.settings.enableRunDebugCodeLens": false,
 
   "code-runner.runInTerminal": true,
+  "code-runner.ignoreSelection": true,
   "code-runner.clearPreviousOutput": true,
   "code-runner.saveFileBeforeRun": true,
   "code-runner.executorMap": {
