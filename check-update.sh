@@ -322,6 +322,10 @@ if [ "$CHECK_PKGS" = true ]; then
 
     if [ "$GPU_VENDOR" = "NVIDIA" ]; then
         CORE_PKGS+=(nvidia-utils lib32-nvidia-utils nvidia-settings)
+        if [ "$IS_HYBRID_LAPTOP" = true ]; then
+            lspci 2>/dev/null | grep -qiE "(VGA|3D|Display).*(AMD|ATI)" && CORE_PKGS+=(mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon)
+            lspci 2>/dev/null | grep -qiE "(VGA|3D|Display).*Intel" && CORE_PKGS+=(mesa lib32-mesa vulkan-intel lib32-vulkan-intel)
+        fi
     elif [ "$GPU_VENDOR" = "AMD" ]; then
         CORE_PKGS+=(mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon)
     elif [ "$GPU_VENDOR" = "Intel" ]; then
@@ -677,7 +681,15 @@ fi
 #-------------------------------------------------------------------------------
 echo -e "${BLUE}${BOLD}[10/10] Checking core systemd services...${NC}"
 if [ "$CHECK_SYS" = true ]; then
+    HAS_OTHER_DM=false
+    for other_dm in gdm lightdm ly greetd lxdm; do
+        systemctl is-enabled "${other_dm}.service" >/dev/null 2>&1 && HAS_OTHER_DM=true && break
+    done
     for svc in NetworkManager bluetooth sddm ananicy-cpp; do
+        if [ "$svc" = "sddm" ] && [ "$HAS_OTHER_DM" = true ]; then
+            SKIP_COUNT=$((SKIP_COUNT + 1))
+            continue
+        fi
         if systemctl list-unit-files "${svc}.service" >/dev/null 2>&1; then
             if systemctl is-enabled "${svc}.service" >/dev/null 2>&1; then
                 SKIP_COUNT=$((SKIP_COUNT + 1))

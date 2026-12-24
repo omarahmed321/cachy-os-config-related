@@ -71,8 +71,8 @@ for cand in /boot/limine.conf /boot/limine/limine.conf /boot/efi/limine.conf /ef
     fi
 done
 
-if [ -n "$LIMINE_CONF" ] && command -v efibootmgr >/dev/null 2>&1; then
-    WIN_EFI_LABEL="$(efibootmgr 2>/dev/null | sed -n 's/^Boot[0-9A-Fa-f]\{4\}\* \(Windows Boot Manager\).*/\1/p' | head -n1 || true)"
+if [ -d /sys/firmware/efi ] && [ -n "$LIMINE_CONF" ] && command -v efibootmgr >/dev/null 2>&1; then
+    WIN_EFI_LABEL="$(efibootmgr 2>/dev/null | sed -n 's/^Boot[0-9A-Fa-f]\{4\}\*[[:space:]]\+\(Windows Boot Manager\).*/\1/p' | head -n1 || true)"
     ESP_ROOT="$(dirname "$LIMINE_CONF")"
     [ "$(basename "$ESP_ROOT")" = "limine" ] && ESP_ROOT="$(dirname "$ESP_ROOT")"
     LIMINE_EFI="$(sudo find "$ESP_ROOT" -maxdepth 4 -type f \( -iname "limine_x64.efi" -o -iname "BOOTX64.EFI" \) 2>/dev/null | while IFS= read -r f; do
@@ -90,7 +90,8 @@ import re, shutil, sys
 
 conf = Path(sys.argv[1])
 label = sys.argv[2]
-lines = conf.read_text(encoding="utf-8").splitlines(keepends=True)
+with conf.open("r", encoding="utf-8", newline="") as f:
+    lines = f.read().splitlines(keepends=True)
 
 out = []
 i = 0
@@ -128,9 +129,17 @@ while i < len(lines):
         i += 1
 
 if changed > 0:
-    shutil.copy2(conf, str(conf) + ".bak_pre_winfix")
-    conf.write_text("".join(out), encoding="utf-8")
-    print(f"    [OK] Upgraded {changed} Windows Boot Manager entry to native UEFI efi_boot_entry (fixes reboot/recovery loop).")
+    new_text = "".join(out)
+    # Sanity-check rewritten config before touching ESP (must remain non-empty and keep Linux entries)
+    if new_text.strip() and re.search(r"^\s*/[^\n]+", new_text, re.MULTILINE):
+        bak = Path(str(conf) + ".bak_pre_winfix")
+        if not bak.exists():
+            shutil.copy2(conf, bak)
+        tmp = Path(str(conf) + ".tmp_winfix")
+        with tmp.open("w", encoding="utf-8", newline="") as f:
+            f.write(new_text)
+        tmp.replace(conf)
+        print(f"    [OK] Upgraded {changed} Windows Boot Manager entry to native UEFI efi_boot_entry (fixes reboot/recovery loop).")
 PYEOF
     fi
 fi

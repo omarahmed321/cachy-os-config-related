@@ -72,8 +72,16 @@ verify_and_start_service() {
     echo -e "${CYAN}[*] Enabling and starting service: $service_name...${NC}"
     sudo systemctl daemon-reload 2>/dev/null || true
     sudo systemctl reset-failed "$service_name" 2>/dev/null || true
+    if [ "$service_name" = "sddm" ]; then
+        for other_dm in gdm lightdm ly greetd lxdm; do
+            if systemctl is-enabled "${other_dm}.service" >/dev/null 2>&1; then
+                echo -e "  - ${YELLOW}[Skip]${NC} Another display manager (${other_dm}) is already enabled — keeping it untouched."
+                return 0
+            fi
+        done
+    fi
     if [ "$service_name" = "sddm" ] && { [ -n "$WAYLAND_DISPLAY" ] || [ -n "$DISPLAY" ]; }; then
-        if sudo systemctl enable --force "$service_name" 2>/dev/null; then
+        if sudo systemctl enable "$service_name" 2>/dev/null; then
             echo -e "  - ${GREEN}[Enabled]${NC} $service_name enabled for next boot (live desktop session preserved)."
         else
             echo -e "${RED}[WARNING] Failed to enable $service_name.${NC}"
@@ -217,6 +225,14 @@ if [[ "$KERNEL_NAME" == *"-cachyos"* ]]; then
         HEADERS_PKG="linux-cachyos-server-headers"
     elif [[ "$KERNEL_NAME" == *"-hardened"* ]]; then
         HEADERS_PKG="linux-cachyos-hardened-headers"
+    elif [[ "$KERNEL_NAME" == *"-bore"* ]]; then
+        HEADERS_PKG="linux-cachyos-bore-headers"
+    elif [[ "$KERNEL_NAME" == *"-eevdf"* ]]; then
+        HEADERS_PKG="linux-cachyos-eevdf-headers"
+    elif [[ "$KERNEL_NAME" == *"-bmq"* ]]; then
+        HEADERS_PKG="linux-cachyos-bmq-headers"
+    elif [[ "$KERNEL_NAME" == *"-deckify"* ]]; then
+        HEADERS_PKG="linux-cachyos-deckify-headers"
     else
         HEADERS_PKG="linux-cachyos-headers"
     fi
@@ -234,10 +250,13 @@ fi
 
 echo -e "Running kernel: ${CYAN}$KERNEL_NAME${NC}, selected headers package: ${CYAN}$HEADERS_PKG${NC}"
 if ! pacman -Qi "$HEADERS_PKG" &>/dev/null; then
-    echo -e "Installing ${YELLOW}$HEADERS_PKG${NC}..."
-    fix_pacman_lock
-    sudo pacman -S --needed --noconfirm "$HEADERS_PKG"
-    echo -e "${GREEN}[OK] Installed kernel headers successfully.${NC}"
+    if pacman -Si "$HEADERS_PKG" &>/dev/null; then
+        echo -e "Installing ${YELLOW}$HEADERS_PKG${NC}..."
+        fix_pacman_lock
+        sudo pacman -S --needed --noconfirm "$HEADERS_PKG" || echo -e "${YELLOW}[WARNING] Could not install $HEADERS_PKG — continuing safely.${NC}"
+    else
+        echo -e "${YELLOW}[Skip] Kernel headers package ($HEADERS_PKG) not found in active repos — skipping safely.${NC}"
+    fi
 else
     echo -e "${GREEN}[OK] Kernel headers ($HEADERS_PKG) are already installed.${NC}"
 fi
@@ -247,12 +266,20 @@ echo -e "\n${BLUE}${BOLD}[3/5] Checking and installing required packages...${NC}
 # Detect GPU Vendor dynamically with interactive override option
 GPU_VENDOR="unknown"
 AUTO_GPU="unknown"
-gpu_info=$(lspci | grep -Ei "vga|3d")
+HAS_IGPU_AMD=false
+HAS_IGPU_INTEL=false
+IS_HYBRID_LAPTOP=false
+gpu_info=$(lspci 2>/dev/null | grep -Ei "vga|3d|display" || true)
+echo "$gpu_info" | grep -iqE "amd|ati" && HAS_IGPU_AMD=true
+echo "$gpu_info" | grep -iq "intel" && HAS_IGPU_INTEL=true
 if echo "$gpu_info" | grep -iq "nvidia"; then
     AUTO_GPU="nvidia"
-elif echo "$gpu_info" | grep -iq "amd"; then
+    if ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && { [ "$HAS_IGPU_AMD" = true ] || [ "$HAS_IGPU_INTEL" = true ]; }; then
+        IS_HYBRID_LAPTOP=true
+    fi
+elif [ "$HAS_IGPU_AMD" = true ]; then
     AUTO_GPU="amd"
-elif echo "$gpu_info" | grep -iq "intel"; then
+elif [ "$HAS_IGPU_INTEL" = true ]; then
     AUTO_GPU="intel"
 fi
 
@@ -290,7 +317,7 @@ REQUIRED_PACKAGES=(
     network-manager-applet brightnessctl pamixer playerctl udiskie
     nwg-look kvantum kvantum-qt5 qt5ct qt6ct qt5-wayland qt6-wayland qt6-5compat qt6-virtualkeyboard qt6-multimedia
     awww parallel pacman-contrib imagemagick ffmpegthumbs kde-cli-tools xdg-utils vim
-    bc 8188eu-dkms-git antigravity antigravity-cli prismlauncher cava tk python-gobject libadwaita
+    bc antigravity antigravity-cli prismlauncher cava tk python-gobject libadwaita
     wtype gnome-keyring ttf-cascadia-code-nerd python-pywal
     oh-my-zsh-git zsh-theme-powerlevel10k zsh-autosuggestions
     zsh-syntax-highlighting zsh-completions
@@ -299,10 +326,15 @@ REQUIRED_PACKAGES=(
     psmisc python dnsmasq hostapd iw sddm ananicy-cpp gammastep
 )
 
+# Only queue Realtek 8188eu USB Wi-Fi DKMS driver when that exact USB dongle is attached
+if command -v lsusb >/dev/null 2>&1 && lsusb | grep -qiE "0bda:(8179|0179)"; then
+    REQUIRED_PACKAGES+=(8188eu-dkms-git)
+fi
+
 # Dynamically add GPU drivers based on detected hardware
 if [ "$GPU_VENDOR" = "nvidia" ]; then
     echo -e "${CYAN}Checking Nvidia drivers and Wayland support packages...${NC}"
-    if ! pacman -Qq | grep -qE '^(linux-.*-nvidia|nvidia-open-dkms|nvidia-dkms)$'; then
+    if ! pacman -Qq | grep -qE '^(linux-.*-nvidia|nvidia-open-dkms|nvidia-dkms|nvidia-open|nvidia|nvidia-lts)$'; then
         if pacman -Si nvidia-open-dkms &>/dev/null; then
             REQUIRED_PACKAGES+=(nvidia-open-dkms)
         elif pacman -Si nvidia-dkms &>/dev/null; then
@@ -310,6 +342,11 @@ if [ "$GPU_VENDOR" = "nvidia" ]; then
         fi
     fi
     REQUIRED_PACKAGES+=(nvidia-utils lib32-nvidia-utils egl-wayland libva-nvidia-driver)
+    # On hybrid laptops, ALSO ensure the iGPU Mesa/Vulkan stack is installed for the internal display
+    if [ "$IS_HYBRID_LAPTOP" = true ]; then
+        [ "$HAS_IGPU_AMD" = true ] && REQUIRED_PACKAGES+=(mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon)
+        [ "$HAS_IGPU_INTEL" = true ] && REQUIRED_PACKAGES+=(mesa lib32-mesa vulkan-intel lib32-vulkan-intel intel-media-driver)
+    fi
 elif [ "$GPU_VENDOR" = "amd" ]; then
     echo -e "${CYAN}Adding AMD open-source graphics and Vulkan driver packages...${NC}"
     REQUIRED_PACKAGES+=(mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon libva-mesa-driver lib32-libva-mesa-driver)
@@ -3466,7 +3503,7 @@ fi
 
 # --- WRITE ~/.config/hypr/nvidia.conf ---
 echo -e "${CYAN}Writing ~/.config/hypr/nvidia.conf...${NC}"
-if [ "$GPU_VENDOR" = "nvidia" ]; then
+if [ "$GPU_VENDOR" = "nvidia" ] && [ "$IS_HYBRID_LAPTOP" = false ]; then
     cat << 'EOF' > "$HOME/.config/hypr/nvidia.conf"
 
 # █▄░█ █░█ █ █▀▄ █ ▄▀█
@@ -3481,11 +3518,12 @@ env = NVD_BACKEND,direct
 
 cursor {
     no_hardware_cursors = false
+    inactive_timeout = 0
 }
 EOF
 else
     cat << 'EOF' > "$HOME/.config/hypr/nvidia.conf"
-# Sourced for AMD/Intel GPU - No Nvidia environment variables needed.
+# Sourced for AMD/Intel or Hybrid Laptop GPU — avoids forcing NVIDIA GBM/GLX onto the iGPU display.
 EOF
 fi
 
