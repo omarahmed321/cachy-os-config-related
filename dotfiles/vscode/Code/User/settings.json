@@ -5,6 +5,7 @@
   "editor.fontSize": 12,
   "editor.fontFamily": "'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
   "editor.fontLigatures": true,
+  "editor.formatOnSave": false,
   "security.workspace.trust.untrustedFiles": "newWindow",
   "security.workspace.trust.startupPrompt": "never",
   "security.workspace.trust.enabled": false,

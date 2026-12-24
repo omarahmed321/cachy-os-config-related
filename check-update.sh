@@ -437,10 +437,12 @@ if [ ! -f "$HOME/.config/dunst/dunstrc" ]; then
     NEED_DUNSTRC=true
 fi
 
-# VS Code settings
+# VS Code settings & keybindings
 if [ "$CHECK_VSCODE" = true ]; then
     check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" "$HOME/.config/Code - OSS/User/settings.json" vscode vscode_cfg
     check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code/User/settings.json" "$HOME/.config/Code/User/settings.json" vscode vscode_cfg
+    check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/keybindings.json" "$HOME/.config/Code - OSS/User/keybindings.json" vscode copy
+    check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code/User/keybindings.json" "$HOME/.config/Code/User/keybindings.json" vscode copy
 fi
 
 # Antigravity keyring flags
@@ -919,11 +921,10 @@ hypr_exec() {
     fi
 }
 
-# Ensure ~/.local/bin/hyprctl symlink points to our version-aware bridge if deployed
-if [ -x "$HOME/.local/share/bin/hyprctl" ]; then
-    mkdir -p "$HOME/.local/bin"
-    ln -sf "$HOME/.local/share/bin/hyprctl" "$HOME/.local/bin/hyprctl"
-fi
+# Ensure ~/.local/bin symlinks point to our wrappers if deployed
+mkdir -p "$HOME/.local/bin"
+[ -x "$HOME/.local/share/bin/hyprctl" ] && ln -sf "$HOME/.local/share/bin/hyprctl" "$HOME/.local/bin/hyprctl"
+[ -x "$HOME/.local/share/bin/claude-desktop" ] && ln -sf "$HOME/.local/share/bin/claude-desktop" "$HOME/.local/bin/claude-desktop"
 
 if [ "$CHANGED_UI" = true ]; then
     if [ -x "$HOME/.local/share/bin/swwwallbash.sh" ] && [ -f "$HOME/.cache/hyde/wall.set" ]; then

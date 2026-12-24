@@ -2380,8 +2380,20 @@ cat << 'EOF' > "$HOME/.config/Code/User/keybindings.json"
 [
     {
         "key": "ctrl+shift+i",
+        "command": "-workbench.action.toggleDevTools"
+    },
+    {
+        "key": "ctrl+shift+i",
+        "command": "-workbench.action.chat.open"
+    },
+    {
+        "key": "ctrl+shift+i",
         "command": "editor.action.formatDocument",
-        "when": "editorHasDocumentFormattingProvider && editorTextFocus && !editorReadonly"
+        "when": "editorTextFocus && !editorReadonly"
+    },
+    {
+        "key": "ctrl+s",
+        "command": "workbench.action.files.save"
     },
     {
         "key": "ctrl+alt+down",
@@ -2421,8 +2433,20 @@ cat << 'EOF' > "$HOME/.config/Code - OSS/User/keybindings.json"
     },
     {
         "key": "ctrl+shift+i",
+        "command": "-workbench.action.toggleDevTools"
+    },
+    {
+        "key": "ctrl+shift+i",
+        "command": "-workbench.action.chat.open"
+    },
+    {
+        "key": "ctrl+shift+i",
         "command": "editor.action.formatDocument",
-        "when": "editorHasDocumentFormattingProvider && editorTextFocus && !editorReadonly"
+        "when": "editorTextFocus && !editorReadonly"
+    },
+    {
+        "key": "ctrl+s",
+        "command": "workbench.action.files.save"
     },
     {
         "key": "ctrl+alt+down",

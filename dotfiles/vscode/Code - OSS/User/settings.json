@@ -59,7 +59,7 @@
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "[java]": {
     "editor.defaultFormatter": "redhat.java",
-    "editor.formatOnSave": true
+    "editor.formatOnSave": false
   },
   "java.debug.settings.enableRunDebugCodeLens": false,
 

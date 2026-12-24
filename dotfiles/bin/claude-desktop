@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Wrapper for Claude Desktop on Hyprland/Wayland:
+# Always passes --password-store=gnome-libsecret so GNOME Keyring encrypts secrets cleanly
+# whether launched from Rofi, desktop entries, claude:// URIs, or terminal.
+REAL_BIN="/usr/bin/claude-desktop"
+[ -x "$REAL_BIN" ] || { echo "claude-desktop not found at $REAL_BIN" >&2; exit 127; }
+
+has_pw_store=false
+for arg in "$@"; do
+    case "$arg" in
+        --password-store|--password-store=*) has_pw_store=true; break ;;
+    esac
+done
+
+if [ "$has_pw_store" = true ]; then
+    exec "$REAL_BIN" "$@"
+else
+    exec "$REAL_BIN" --password-store=gnome-libsecret "$@"
+fi
