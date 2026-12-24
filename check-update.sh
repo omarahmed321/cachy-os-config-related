@@ -437,6 +437,14 @@ if [ ! -f "$HOME/.config/dunst/dunstrc" ]; then
     NEED_DUNSTRC=true
 fi
 
+# Custom fonts (e.g., DynaPuff for VS Code)
+if [ -d "$SCRIPT_DIR/dotfiles/fonts" ]; then
+    for ff in "$SCRIPT_DIR/dotfiles/fonts/"*.ttf "$SCRIPT_DIR/dotfiles/fonts/"*.otf; do
+        [ -f "$ff" ] || continue
+        check_file_sync "$ff" "$HOME/.local/share/fonts/$(basename "$ff")" font copy
+    done
+fi
+
 # VS Code settings & keybindings
 if [ "$CHECK_VSCODE" = true ]; then
     check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" "$HOME/.config/Code - OSS/User/settings.json" vscode vscode_cfg
@@ -753,6 +761,7 @@ CHANGED_HYPR=false
 CHANGED_WAYBAR=false
 CHANGED_DUNST=false
 CHANGED_UI=false
+CHANGED_FONT=false
 
 # A. Missing packages
 if [ ${#MISSING_PKGS[@]} -gt 0 ]; then
@@ -792,6 +801,7 @@ if [ ${#FILE_SYNC_DST[@]} -gt 0 ]; then
             waybar) CHANGED_WAYBAR=true ;;
             dunst)  CHANGED_DUNST=true ;;
             ui)     CHANGED_UI=true ;;
+            font)   CHANGED_FONT=true ;;
         esac
     done
 fi
@@ -960,6 +970,11 @@ if [ "$CHANGED_WAYBAR" = true ] && [ -n "${WAYLAND_DISPLAY:-}" ]; then
     pkill -x waybar 2>/dev/null || true
     sleep 0.3
     hypr_exec "waybar --config $HOME/.config/waybar/config.jsonc --style $HOME/.config/waybar/style.css"
+fi
+
+if [ "$CHANGED_FONT" = true ] && command -v fc-cache >/dev/null 2>&1; then
+    echo -e "${CYAN}[*] Refreshing font cache...${NC}"
+    fc-cache -f >/dev/null 2>&1 || true
 fi
 
 if [ "$CHANGED_HYPR" = true ] && [ "$IS_HYPRLAND" = true ]; then

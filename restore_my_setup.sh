@@ -2337,7 +2337,7 @@ cat << 'EOF' > "$HOME/.config/Code/User/settings.json"
   "window.menuBarVisibility": "classic",
   "workbench.statusBar.visible": true,
   "editor.fontSize": 12,
-  "editor.fontFamily": "'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
+  "editor.fontFamily": "'DynaPuff', 'Maple Mono NF', 'JetBrainsMono Nerd Font', 'monospace'",
   "editor.fontLigatures": true,
   "security.workspace.trust.untrustedFiles": "newWindow",
   "security.workspace.trust.startupPrompt": "never",
@@ -5359,6 +5359,11 @@ if [ -f "$SCRIPT_DIR/setup-zen-browser-theme.sh" ]; then
 fi
 
 # 5. Apply Settings and Refresh
+if [ -d "$SCRIPT_DIR/dotfiles/fonts" ]; then
+    echo -e "${CYAN}Deploying custom fonts (DynaPuff) to ~/.local/share/fonts...${NC}"
+    mkdir -p "$HOME/.local/share/fonts"
+    cp -f "$SCRIPT_DIR/dotfiles/fonts/"* "$HOME/.local/share/fonts/" 2>/dev/null || true
+fi
 echo -e "\n${BLUE}${BOLD}Refreshing themes, icon caches, and font caches...${NC}"
 fc-cache -f
 
