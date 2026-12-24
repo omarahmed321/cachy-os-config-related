@@ -14,19 +14,16 @@ fi
 mkdir -p "$HOME/.config/waybar/modules" "$HOME/.config/hyde/wallbash/Wall-Ways" "$HOME/.local/share/bin"
 
 if [ -d "$DOT_WAYBAR" ]; then
-    sed "s|/home/omar|$HOME|g" "$DOT_WAYBAR/config.jsonc" > "$HOME/.config/waybar/config.jsonc"
+    sed "s|/home/omar|$HOME|g; s|\\\$HOME|$HOME|g" "$DOT_WAYBAR/config.jsonc" > "$HOME/.config/waybar/config.jsonc"
     # Keep battery module only on laptops (systems with BAT* power supply)
     if ! ls /sys/class/power_supply/BAT* >/dev/null 2>&1; then
         sed -i 's/"battery","custom\/separator",//g' "$HOME/.config/waybar/config.jsonc"
     fi
     cp -f "$DOT_WAYBAR/style.css" "$HOME/.config/waybar/style.css"
     cp -f "$DOT_WAYBAR/style.css" "$HOME/.config/waybar/modules/style.css"
-    [ -f "$DOT_WAYBAR/modules/workspaces.jsonc" ] && cp -f "$DOT_WAYBAR/modules/workspaces.jsonc" "$HOME/.config/waybar/modules/workspaces.jsonc"
-    [ -f "$DOT_WAYBAR/modules/memory.jsonc" ] && cp -f "$DOT_WAYBAR/modules/memory.jsonc" "$HOME/.config/waybar/modules/memory.jsonc"
-    [ -f "$DOT_WAYBAR/modules/cpu.jsonc" ] && cp -f "$DOT_WAYBAR/modules/cpu.jsonc" "$HOME/.config/waybar/modules/cpu.jsonc"
-    [ -f "$DOT_WAYBAR/modules/network.jsonc" ] && cp -f "$DOT_WAYBAR/modules/network.jsonc" "$HOME/.config/waybar/modules/network.jsonc"
-    [ -f "$DOT_WAYBAR/modules/bluetooth.jsonc" ] && cp -f "$DOT_WAYBAR/modules/bluetooth.jsonc" "$HOME/.config/waybar/modules/bluetooth.jsonc"
-    [ -f "$DOT_WAYBAR/modules/battery.jsonc" ] && cp -f "$DOT_WAYBAR/modules/battery.jsonc" "$HOME/.config/waybar/modules/battery.jsonc"
+    for mod in "$DOT_WAYBAR/modules/"*.jsonc; do
+        [ -f "$mod" ] && cp -f "$mod" "$HOME/.config/waybar/modules/$(basename "$mod")"
+    done
     [ -f "$DOT_WAYBAR/waybar.dcol" ] && cp -f "$DOT_WAYBAR/waybar.dcol" "$HOME/.config/hyde/wallbash/Wall-Ways/waybar.dcol"
 else
     echo "[ERROR] $DOT_WAYBAR not found!" >&2
@@ -39,11 +36,16 @@ if [ -f "$SCRIPT_DIR/prayer_times.py" ]; then
 fi
 
 if [ -n "${WAYLAND_DISPLAY:-}" ]; then
-    if pgrep -x waybar >/dev/null 2>&1; then
-        killall waybar || true
-        sleep 0.4
+    pkill -x waybar 2>/dev/null || true
+    sleep 0.3
+    WBAR_CMD="waybar --config $HOME/.config/waybar/config.jsonc --style $HOME/.config/waybar/style.css"
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+        /usr/bin/hyprctl eval "hl.exec_cmd(\"${WBAR_CMD}\")" >/dev/null 2>&1 \
+            || /usr/bin/hyprctl dispatch exec "$WBAR_CMD" >/dev/null 2>&1 \
+            || nohup waybar --config "$HOME/.config/waybar/config.jsonc" --style "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
+    else
+        nohup waybar --config "$HOME/.config/waybar/config.jsonc" --style "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
     fi
-    nohup waybar --config "$HOME/.config/waybar/config.jsonc" --style "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
 fi
 
 echo "[OK] Custom rounded Waybar applied."

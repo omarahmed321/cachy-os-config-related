@@ -75,7 +75,7 @@
   "powermode.shake.enabled": false,
 
   "apc.imports": [
-    "file:///home/omar/.vscode-oss/extensions/brandonkirbyson.vscode-animations-2.0.1-universal/dist/updateHandler.js"
+    "file://$HOME/.vscode-oss/extensions/brandonkirbyson.vscode-animations-2.0.1-universal/dist/updateHandler.js"
   ],
 "apc.stylesheet": {
   ".monaco-editor .cursors-layer.cursor-smooth-caret-animation > .cursor": "transition-duration: 100ms !important; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;"

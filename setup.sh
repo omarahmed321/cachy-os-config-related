@@ -49,13 +49,15 @@ run_waybar() {
 run_dunst() {
     echo -e "\n${CYAN}${BOLD}[+] Applying Borderless Frosted Glass Notifications (Dunst + Wallbash)...${NC}"
     python3 "$SCRIPT_DIR/setup-notifications-theme.py" --auto
-    if [ -f "$HOME/.config/dunst/dunst.conf" ] && [ -f "$HOME/.config/dunst/wallbash.conf" ]; then
+    if [ -f "$HOME/.config/dunst/dunst.conf" ] && [ -f "$HOME/.config/dunst/wallbash.conf" ] && command -v envsubst >/dev/null 2>&1; then
         envsubst < "$HOME/.config/dunst/dunst.conf" > "$HOME/.config/dunst/dunstrc"
         envsubst < "$HOME/.config/dunst/wallbash.conf" >> "$HOME/.config/dunst/dunstrc"
-        pkill dunst 2>/dev/null || true
+        pkill -x dunst 2>/dev/null || true
         sleep 0.2
         if [ "$IS_HYPRLAND" = "yes" ]; then
-            hyprctl dispatch exec "dunst" >/dev/null 2>&1 || true
+            /usr/bin/hyprctl eval 'hl.exec_cmd("dunst")' >/dev/null 2>&1 \
+                || /usr/bin/hyprctl dispatch exec "dunst" >/dev/null 2>&1 \
+                || nohup dunst >/dev/null 2>&1 &
         else
             nohup dunst >/dev/null 2>&1 &
         fi

@@ -107,6 +107,7 @@ while i < len(lines):
         block_text = "".join(block)
         if re.search(r"^\s*protocol:\s*(?:efi|efi_chainload|uefi)\s*$", block_text, re.MULTILINE):
             # Preserve header and any comment lines; replace protocol/path with efi_boot_entry
+            eol = "\r\n" if block[0].endswith("\r\n") else "\n"
             new_block = [block[0]]
             indent = "\t"
             for bl in block[1:]:
@@ -115,8 +116,8 @@ while i < len(lines):
                     indent = m.group(1) or "\t"
                     continue
                 new_block.append(bl)
-            new_block.append(f"{indent}protocol: efi_boot_entry\n")
-            new_block.append(f"{indent}entry: {label}\n")
+            new_block.append(f"{indent}protocol: efi_boot_entry{eol}")
+            new_block.append(f"{indent}entry: {label}{eol}")
             out.extend(new_block)
             changed += 1
         else:
@@ -140,10 +141,26 @@ if command -v powerprofilesctl >/dev/null 2>&1; then
     powerprofilesctl set performance 2>/dev/null || true
 fi
 
-# 5. Dynamic NVIDIA anti-stutter & PCIe runtime PM fix (only runs on NVIDIA GPUs)
+# 5. Dynamic NVIDIA anti-stutter & PCIe runtime PM fix (desktop vs hybrid laptop aware)
 echo -e "${CYAN}[5/5] Checking GPU vendor for anti-stutter tuning...${NC}"
-if lspci 2>/dev/null | grep -qiE "VGA.*NVIDIA|3D.*NVIDIA"; then
-    echo -e "${CYAN}    NVIDIA GPU detected — configuring DRM, PCIe PM, persistence, and dynamic clock floor...${NC}"
+HAS_NVIDIA_GPU=false
+HAS_IGPU=false
+IS_LAPTOP_DEV=false
+if command -v lspci >/dev/null 2>&1; then
+    lspci | grep -qiE "(VGA|3D|Display).*NVIDIA" && HAS_NVIDIA_GPU=true
+    lspci | grep -qiE "(VGA|3D|Display).*(AMD|ATI|Intel)" && HAS_IGPU=true
+fi
+ls /sys/class/power_supply/BAT* >/dev/null 2>&1 && IS_LAPTOP_DEV=true
+
+if [ "$HAS_NVIDIA_GPU" = true ] && [ "$IS_LAPTOP_DEV" = true ] && [ "$HAS_IGPU" = true ]; then
+    echo -e "${CYAN}    Hybrid NVIDIA laptop detected — enabling DRM modeset & VRAM preservation while keeping RTD3 battery power saving...${NC}"
+    sudo tee /etc/modprobe.d/nvidia.conf >/dev/null << 'EOF'
+options nvidia_drm modeset=1 fbdev=1
+options nvidia NVreg_PreserveVideoMemoryAllocations=1
+EOF
+    sudo systemctl daemon-reload
+elif [ "$HAS_NVIDIA_GPU" = true ]; then
+    echo -e "${CYAN}    Desktop NVIDIA GPU detected — configuring DRM, PCIe PM, persistence, and dynamic clock floor...${NC}"
     sudo tee /etc/modprobe.d/nvidia.conf >/dev/null << 'EOF'
 options nvidia_drm modeset=1 fbdev=1
 options nvidia NVreg_DynamicPowerManagement=0x00 NVreg_PreserveVideoMemoryAllocations=1

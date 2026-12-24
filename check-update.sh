@@ -202,6 +202,20 @@ render_expected() {
         swappy_cfg)
             sed "s|/home/omar|$HOME|g; s|\\\$HOME|$HOME|g" "$src" > "$out"
             ;;
+        vscode_cfg)
+            sed "s|/home/omar|$HOME|g; s|\\\$HOME|$HOME|g" "$src" > "$out"
+            # Dynamically resolve installed vscode-animations version (avoid broken path on any user/version)
+            local anim_js=""
+            for ext_root in "$HOME/.vscode-oss/extensions" "$HOME/.vscode/extensions"; do
+                if [ -d "$ext_root" ]; then
+                    anim_js="$(find "$ext_root" -maxdepth 3 -path "*brandonkirbyson.vscode-animations*/dist/updateHandler.js" 2>/dev/null | head -n1 || true)"
+                    [ -n "$anim_js" ] && break
+                fi
+            done
+            if [ -n "$anim_js" ]; then
+                sed -i "s|file://[^\"]*brandonkirbyson\\.vscode-animations[^\"]*updateHandler\\.js|file://${anim_js}|g" "$out"
+            fi
+            ;;
         *)
             cp -f "$src" "$out"
             ;;
@@ -319,6 +333,7 @@ if [ "$CHECK_PKGS" = true ]; then
         case "$pkg" in
             hyprland)              pkg_installed_any hyprland hyprland-git && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             code)                  pkg_installed_any code visual-studio-code-bin vscodium-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
+            firefox)               pkg_installed_any firefox firefox-developer-edition zen-browser-bin zen-browser zen-browser-avx2-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             zen-browser-bin)       pkg_installed_any zen-browser-bin zen-browser zen-browser-avx2-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             yapfast-bin)           pkg_installed_any yapfast-bin yapfast yapfast-git yapfast-nightly-bin && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
             claude-desktop)        pkg_installed_any claude-desktop claude-desktop-bin claude-desktop-native && PKG_OK=$((PKG_OK+1)) || MISSING_PKGS+=("$pkg") ;;
@@ -420,8 +435,8 @@ fi
 
 # VS Code settings
 if [ "$CHECK_VSCODE" = true ]; then
-    check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" "$HOME/.config/Code - OSS/User/settings.json" vscode copy
-    check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code/User/settings.json" "$HOME/.config/Code/User/settings.json" vscode copy
+    check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" "$HOME/.config/Code - OSS/User/settings.json" vscode vscode_cfg
+    check_file_sync "$SCRIPT_DIR/dotfiles/vscode/Code/User/settings.json" "$HOME/.config/Code/User/settings.json" vscode vscode_cfg
 fi
 
 # Antigravity keyring flags
@@ -520,7 +535,7 @@ for base in "$HOME/.config/zen" "$HOME/.zen"; do
 done
 
 if [ ${#ZEN_PROFILES[@]} -eq 0 ]; then
-    if command -v zen-browser >/dev/null 2>&1 || [ -x /opt/zen-browser-bin/zen-bin ] || printf '%s\n' "${MISSING_PKGS[@]}" | grep -qx "zen-browser-bin"; then
+    if command -v zen-browser >/dev/null 2>&1 || [ -x /opt/zen-browser-bin/zen-bin ] || printf '%s\n' "${MISSING_PKGS[@]:-}" | grep -qx "zen-browser-bin"; then
         NEED_ZEN_THEME=true
         echo -e "  ${MAGENTA}[MISSING]${NC} Zen Browser profile theme not pre-seeded yet."
     else
@@ -554,8 +569,8 @@ echo -e "${BLUE}${BOLD}[6/10] Checking YapFast Onyx Glass theme...${NC}"
 YAP_SRC="$SCRIPT_DIR/dotfiles/yapfast/onyx-glass/theme.json"
 YAP_LOCK="$HOME/.local/share/yapfast/themes/lock.json"
 if [ -f "$YAP_SRC" ]; then
-    if command -v yapfast >/dev/null 2>&1 || printf '%s\n' "${MISSING_PKGS[@]}" | grep -qx "yapfast-bin"; then
-        YAP_EXPECTED_SHA="$(sha256sum "$YAP_SRC" | awk '{print $1}')"
+    if command -v yapfast >/dev/null 2>&1 || printf '%s\n' "${MISSING_PKGS[@]:-}" | grep -qx "yapfast-bin"; then
+        YAP_EXPECTED_SHA="$(command -v sha256sum >/dev/null 2>&1 && sha256sum "$YAP_SRC" | awk '{print $1}' || true)"
         if [ -f "$YAP_LOCK" ] && grep -q "\"$YAP_EXPECTED_SHA\"" "$YAP_LOCK" 2>/dev/null; then
             SKIP_COUNT=$((SKIP_COUNT + 1))
             echo -e "  ${GREEN}[SKIP]${NC} YapFast Onyx Glass theme matches repo (${YAP_EXPECTED_SHA:0:10})."
@@ -615,9 +630,12 @@ if [ "$CHECK_SYS" = true ]; then
     [ -f /etc/systemd/user/wayland-wm@.service.d/timeout.conf ] || FB_MISSING+=(hypr-exit-timeout)
     [ -f /etc/udev/rules.d/81-gamesir-no-libinput-spam.rules ]  || FB_MISSING+=(gamesir-udev)
     if [ "$HAS_NVIDIA" = true ]; then
-        [ -f /etc/modprobe.d/nvidia.conf ]             || FB_MISSING+=(nvidia-modprobe)
-        [ -f /etc/udev/rules.d/80-nvidia-pm.rules ]    || FB_MISSING+=(nvidia-pm-udev)
-        [ -x /usr/local/bin/nvidia-clock-floor.sh ]    || FB_MISSING+=(nvidia-clock-floor)
+        [ -f /etc/modprobe.d/nvidia.conf ] || FB_MISSING+=(nvidia-modprobe)
+        # Only require aggressive PCIe PM / clock floor on desktop NVIDIA (preserve RTD3 battery life on hybrid laptops)
+        if [ "$IS_HYBRID_LAPTOP" = false ]; then
+            [ -f /etc/udev/rules.d/80-nvidia-pm.rules ] || FB_MISSING+=(nvidia-pm-udev)
+            [ -x /usr/local/bin/nvidia-clock-floor.sh ] || FB_MISSING+=(nvidia-clock-floor)
+        fi
     fi
     if [ "$IS_HYBRID_LAPTOP" = true ] && [ -f /usr/share/sddm/scripts/Xsetup ]; then
         if ! grep -q "setprovideroutputsource" /usr/share/sddm/scripts/Xsetup 2>/dev/null; then
@@ -876,39 +894,59 @@ fi
 #-------------------------------------------------------------------------------
 # Selective Live Reloads (only for components that actually changed!)
 #-------------------------------------------------------------------------------
+hypr_exec() {
+    local cmd="$1"
+    local esc="${cmd//\\/\\\\}"
+    esc="${esc//\"/\\\"}"
+    if [ "$IS_HYPRLAND" = true ] && [ -x /usr/bin/hyprctl ]; then
+        /usr/bin/hyprctl eval "hl.exec_cmd(\"${esc}\")" >/dev/null 2>&1 \
+            || /usr/bin/hyprctl dispatch exec "$cmd" >/dev/null 2>&1 \
+            || nohup sh -c "$cmd" >/dev/null 2>&1 &
+    else
+        nohup sh -c "$cmd" >/dev/null 2>&1 &
+    fi
+}
+
+# Ensure ~/.local/bin/hyprctl symlink points to our version-aware bridge if deployed
+if [ -x "$HOME/.local/share/bin/hyprctl" ]; then
+    mkdir -p "$HOME/.local/bin"
+    ln -sf "$HOME/.local/share/bin/hyprctl" "$HOME/.local/bin/hyprctl"
+fi
+
 if [ "$CHANGED_UI" = true ]; then
     if [ -x "$HOME/.local/share/bin/swwwallbash.sh" ] && [ -f "$HOME/.cache/hyde/wall.set" ]; then
         "$HOME/.local/share/bin/swwwallbash.sh" "$HOME/.cache/hyde/wall.set" >/dev/null 2>&1 || true
     fi
     command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    # Re-apply custom Waybar config/style after swwwallbash so wbarconfgen never clobbers custom modules
+    if [ -f "$SCRIPT_DIR/dotfiles/waybar/config.jsonc" ]; then
+        tmp_wb="$TMP_DIR/waybar_post_wallbash"
+        render_expected "$SCRIPT_DIR/dotfiles/waybar/config.jsonc" waybar_cfg "$HOME/.config/waybar/config.jsonc" "$tmp_wb"
+        mkdir -p "$HOME/.config/waybar/modules"
+        cp -f "$tmp_wb" "$HOME/.config/waybar/config.jsonc"
+        [ -f "$SCRIPT_DIR/dotfiles/waybar/style.css" ] && cp -f "$SCRIPT_DIR/dotfiles/waybar/style.css" "$HOME/.config/waybar/style.css"
+        CHANGED_WAYBAR=true
+    fi
 fi
 
 if [ "$CHANGED_DUNST" = true ] || [ "$NEED_DUNSTRC" = true ]; then
     if [ -f "$SCRIPT_DIR/setup-notifications-theme.py" ]; then
         python3 "$SCRIPT_DIR/setup-notifications-theme.py" --auto >/dev/null 2>&1 || true
     fi
-    if [ -f "$HOME/.config/dunst/dunst.conf" ] && [ -f "$HOME/.config/dunst/wallbash.conf" ]; then
+    if [ -f "$HOME/.config/dunst/dunst.conf" ] && [ -f "$HOME/.config/dunst/wallbash.conf" ] && command -v envsubst >/dev/null 2>&1; then
         envsubst < "$HOME/.config/dunst/dunst.conf" > "$HOME/.config/dunst/dunstrc"
         envsubst < "$HOME/.config/dunst/wallbash.conf" >> "$HOME/.config/dunst/dunstrc"
     fi
-    pkill dunst 2>/dev/null || true
+    pkill -x dunst 2>/dev/null || true
     sleep 0.2
-    if [ "$IS_HYPRLAND" = true ]; then
-        /usr/bin/hyprctl dispatch exec "dunst" >/dev/null 2>&1 || true
-    else
-        nohup dunst >/dev/null 2>&1 &
-    fi
+    hypr_exec "dunst"
 fi
 
 if [ "$CHANGED_WAYBAR" = true ] && [ -n "${WAYLAND_DISPLAY:-}" ]; then
     echo -e "${CYAN}[*] Restarting Waybar to apply updates...${NC}"
-    killall waybar 2>/dev/null || true
+    pkill -x waybar 2>/dev/null || true
     sleep 0.3
-    if [ "$IS_HYPRLAND" = true ]; then
-        /usr/bin/hyprctl dispatch exec "waybar --config $HOME/.config/waybar/config.jsonc --style $HOME/.config/waybar/style.css" >/dev/null 2>&1 || true
-    else
-        nohup waybar --config "$HOME/.config/waybar/config.jsonc" --style "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
-    fi
+    hypr_exec "waybar --config $HOME/.config/waybar/config.jsonc --style $HOME/.config/waybar/style.css"
 fi
 
 if [ "$CHANGED_HYPR" = true ] && [ "$IS_HYPRLAND" = true ]; then

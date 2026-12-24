@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Version-aware Hyprland hyprctl compatibility bridge.
+On Hyprland 0.57+ (Lua config), translates legacy `hyprctl dispatch` / `keyword` / `--batch`
+invocations from HyDE/Waybar scripts into `hyprctl eval 'hl....'`.
+On Hyprland < 0.57 (classic .conf), passes all arguments straight through to /usr/bin/hyprctl.
+"""
+import os
+import re
+import subprocess
+import sys
+
+REAL_HYPRCTL = "/usr/bin/hyprctl"
+
+
+def is_lua_hyprland() -> bool:
+    """Detect whether the running Hyprland uses Lua config (0.57+)."""
+    lua_cfg = os.path.expanduser("~/.config/hypr/hyprland.lua")
+    if os.path.isfile(lua_cfg):
+        return True
+    try:
+        out = subprocess.check_output(
+            [REAL_HYPRCTL, "version"], stderr=subprocess.DEVNULL, text=True, timeout=1
+        )
+        m = re.search(r"Hyprland\s+(\d+)\.(\d+)", out)
+        if m and (int(m.group(1)), int(m.group(2))) >= (0, 57):
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def lua_str(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def translate_dispatch(args):
+    if not args:
+        return None
+    cmd = args[0]
+    rest = " ".join(args[1:]).strip()
+    if cmd.startswith("hl."):
+        return None
+    if cmd == "killactive":
+        return "hl.dispatch(hl.dsp.window.close())"
+    if cmd == "closewindow":
+        if rest:
+            return f"hl.dispatch(hl.dsp.window.close({{ window = {lua_str(rest)} }}))"
+        return "hl.dispatch(hl.dsp.window.close())"
+    if cmd == "togglefloating":
+        return 'hl.dispatch(hl.dsp.window.float({ action = "toggle" }))'
+    if cmd == "pin":
+        return "hl.dispatch(hl.dsp.window.pin())"
+    if cmd == "fullscreen":
+        if rest in ("0", "1", "2"):
+            return f"hl.dispatch(hl.dsp.window.fullscreen({{ mode = {rest} }}))"
+        return "hl.dispatch(hl.dsp.window.fullscreen())"
+    if cmd == "workspace":
+        ws = rest
+        if ws in ("-1", "+1"):
+            ws = "e" + ws
+        return f"hl.dispatch(hl.dsp.focus({{ workspace = {lua_str(ws)} }}))"
+    if cmd == "movetoworkspace":
+        return f"hl.dispatch(hl.dsp.window.move({{ workspace = {lua_str(rest)} }}))"
+    if cmd == "movetoworkspacesilent":
+        return f"hl.dispatch(hl.dsp.window.move({{ workspace = {lua_str(rest)}, follow = false }}))"
+    if cmd == "focuswindow":
+        return f"hl.dispatch(hl.dsp.focus({{ window = {lua_str(rest)} }}))"
+    if cmd == "focusmonitor":
+        return f"hl.dispatch(hl.dsp.focus({{ monitor = {lua_str(rest)} }}))"
+    if cmd == "movewindow":
+        return f"hl.dispatch(hl.dsp.window.move({{ direction = {lua_str(rest)} }}))"
+    if cmd == "exec":
+        return f"hl.exec_cmd({lua_str(rest)})"
+    if cmd == "togglesplit":
+        return 'hl.dispatch(hl.dsp.layout("togglesplit"))'
+    if cmd == "exit":
+        return "hl.dispatch(hl.dsp.exit())"
+    return None
+
+
+def translate_keyword(args):
+    if len(args) < 2:
+        return None
+    key = args[0]
+    val_raw = " ".join(args[1:]).strip()
+    if key == "monitor":
+        parts = [p.strip() for p in val_raw.split(",")]
+        if parts:
+            out = parts[0]
+            mode = parts[1] if len(parts) > 1 else "preferred"
+            pos = parts[2] if len(parts) > 2 else "auto"
+            scale = parts[3] if len(parts) > 3 else "1"
+            fields = [
+                f"output = {lua_str(out)}",
+                f"mode = {lua_str(mode)}",
+                f"position = {lua_str(pos)}",
+                f"scale = {scale}",
+            ]
+            i = 4
+            while i < len(parts):
+                if parts[i] == "transform" and i + 1 < len(parts):
+                    fields.append(f"transform = {parts[i + 1]}")
+                    i += 2
+                else:
+                    i += 1
+            return "hl.monitor({ " + ", ".join(fields) + " })"
+    if val_raw in ("1", "true", "yes", "on") and ":" in key and not key.endswith("border_size"):
+        if key.endswith(":enabled") or "natural_scroll" in key or "disable_autoreload" in key:
+            v = "true"
+        else:
+            v = val_raw
+    elif val_raw in ("0", "false", "no", "off") and ":" in key and not key.endswith(("gaps_in", "gaps_out", "border_size", "rounding")):
+        if key.endswith(":enabled") or "natural_scroll" in key or "disable_autoreload" in key:
+            v = "false"
+        else:
+            v = val_raw
+    else:
+        try:
+            float(val_raw)
+            v = val_raw
+        except ValueError:
+            v = lua_str(val_raw)
+    if key == "decoration:drop_shadow":
+        enabled = "true" if val_raw in ("1", "true", "yes") else "false"
+        return f"hl.config({{ decoration = {{ shadow = {{ enabled = {enabled} }} }} }})"
+    parts = key.split(":")
+    expr = v
+    for p in reversed(parts):
+        expr = f"{{ {p} = {expr} }}"
+    return f"hl.config({expr})"
+
+
+def run_eval(flags, lua_code):
+    return subprocess.run([REAL_HYPRCTL] + flags + ["eval", lua_code]).returncode
+
+
+def main():
+    argv = sys.argv[1:]
+    if not os.path.exists(REAL_HYPRCTL):
+        sys.exit(127)
+
+    flags = []
+    rest = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-j", "-r", "-q", "--quiet", "--batch"):
+            flags.append(a)
+            i += 1
+        elif a in ("-i", "--instance") and i + 1 < len(argv):
+            flags.extend([a, argv[i + 1]])
+            i += 2
+        else:
+            rest = argv[i:]
+            break
+
+    needs_translation = ("--batch" in flags and bool(rest)) or (
+        bool(rest) and rest[0] in ("dispatch", "keyword")
+    )
+    if needs_translation and is_lua_hyprland():
+        if "--batch" in flags and rest:
+            rc = 0
+            eval_flags = [f for f in flags if f != "--batch"]
+            for stmt in " ".join(rest).split(";"):
+                parts = stmt.strip().split()
+                if not parts:
+                    continue
+                if parts[0] == "dispatch":
+                    lua = translate_dispatch(parts[1:])
+                elif parts[0] == "keyword":
+                    lua = translate_keyword(parts[1:])
+                else:
+                    lua = None
+                if lua:
+                    rc = run_eval(eval_flags, lua) or rc
+                else:
+                    rc = subprocess.run([REAL_HYPRCTL] + eval_flags + parts).returncode or rc
+            sys.exit(rc)
+
+        if rest and rest[0] == "dispatch":
+            lua = translate_dispatch(rest[1:])
+            if lua:
+                sys.exit(run_eval(flags, lua))
+        elif rest and rest[0] == "keyword":
+            lua = translate_keyword(rest[1:])
+            if lua:
+                sys.exit(run_eval(flags, lua))
+
+    os.execv(REAL_HYPRCTL, [REAL_HYPRCTL] + argv)
+
+
+if __name__ == "__main__":
+    main()

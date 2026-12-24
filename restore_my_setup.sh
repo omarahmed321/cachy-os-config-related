@@ -2362,10 +2362,10 @@ EOF
 echo -e "${CYAN}Writing Code - OSS configurations...${NC}"
 mkdir -p "$HOME/.config/Code - OSS/User"
 if [ -f "$SCRIPT_DIR/dotfiles/vscode/Code/User/settings.json" ]; then
-    sed "s|/home/omar|$HOME|g" "$SCRIPT_DIR/dotfiles/vscode/Code/User/settings.json" > "$HOME/.config/Code/User/settings.json"
+    sed "s|/home/omar|$HOME|g; s|\\\$HOME|$HOME|g" "$SCRIPT_DIR/dotfiles/vscode/Code/User/settings.json" > "$HOME/.config/Code/User/settings.json"
 fi
 if [ -f "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" ]; then
-    sed "s|/home/omar|$HOME|g" "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" > "$HOME/.config/Code - OSS/User/settings.json"
+    sed "s|/home/omar|$HOME|g; s|\\\$HOME|$HOME|g" "$SCRIPT_DIR/dotfiles/vscode/Code - OSS/User/settings.json" > "$HOME/.config/Code - OSS/User/settings.json"
 else
     cp "$HOME/.config/Code/User/settings.json" "$HOME/.config/Code - OSS/User/settings.json"
 fi
