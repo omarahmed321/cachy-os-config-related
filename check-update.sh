@@ -173,6 +173,7 @@ NEED_ARABIC_KB=false
 NEED_SERVICES=()
 NEED_ANTIGRAVITY_FLAGS=false
 NEED_DUNSTRC=false
+NEED_8188EU_REBUILD=false
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -316,7 +317,7 @@ if [ "$CHECK_PKGS" = true ]; then
         )
     fi
 
-    if command -v lsusb >/dev/null 2>&1 && lsusb | grep -qiE "0bda:(8179|0179)"; then
+    if command -v lsusb >/dev/null 2>&1 && lsusb | grep -qiE "0bda:(8179|0179)|2357:010c"; then
         CORE_PKGS+=(8188eu-dkms-git)
     fi
 
@@ -659,6 +660,17 @@ if [ "$CHECK_SYS" = true ]; then
         fi
     fi
 
+    # Auto-heal 8188eu DKMS module if driver source is present (or dongle attached) but not built for current kernel
+    if [ -d /usr/src ] && compgen -G "/usr/src/8188eu-*" >/dev/null 2>&1 && command -v dkms >/dev/null 2>&1; then
+        CUR_KREL="$(uname -r)"
+        if dkms status 8188eu 2>/dev/null | grep -q "${CUR_KREL}.*installed"; then
+            SKIP_COUNT=$((SKIP_COUNT + 1))
+        else
+            NEED_8188EU_REBUILD=true
+            echo -e "  ${YELLOW}[OUTDATED/UNBUILT]${NC} 8188eu DKMS Wi-Fi driver not built for kernel ${CUR_KREL}"
+        fi
+    fi
+
     if [ ${#FB_MISSING[@]} -eq 0 ] && [ "$NEED_HYBRID_SDDM" = false ]; then
         SKIP_COUNT=$((SKIP_COUNT + 1))
         echo -e "  ${GREEN}[SKIP]${NC} Fast Boot/Shutdown, udev & ${GPU_VENDOR} anti-stutter already configured."
@@ -729,6 +741,7 @@ TOTAL_CHANGES=$(( ${#MISSING_PKGS[@]} + ${#FILE_SYNC_DST[@]} + ${#MISSING_DESKTO
 [ "$NEED_ARABIC_KB" = true ]         && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
 [ "$NEED_ANTIGRAVITY_FLAGS" = true ] && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
 [ "$NEED_DUNSTRC" = true ]           && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
+[ "$NEED_8188EU_REBUILD" = true ]    && TOTAL_CHANGES=$((TOTAL_CHANGES + 1))
 
 echo -e "\n${CYAN}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e "  ${GREEN}${BOLD}Skipped (already OK):${NC} ${SKIP_COUNT}"
@@ -899,6 +912,19 @@ fi
 if [ "$NEED_HYBRID_SDDM" = true ] && [ -f /usr/share/sddm/scripts/Xsetup ]; then
     echo -e "\n${CYAN}${BOLD}[+] Patching /usr/share/sddm/scripts/Xsetup for hybrid laptop...${NC}"
     sudo sed -i '2a xrandr --setprovideroutputsource 1 0 2>/dev/null || true\nxrandr --auto 2>/dev/null || true' /usr/share/sddm/scripts/Xsetup
+fi
+
+# J2. Auto-patch & rebuild 8188eu DKMS Wi-Fi driver for current kernel (e.g. after Linux 7.4+ upgrade)
+if [ "$NEED_8188EU_REBUILD" = true ] && [ -f "$SCRIPT_DIR/patch_driver.py" ]; then
+    echo -e "\n${CYAN}${BOLD}[+] Patching & rebuilding 8188eu DKMS Wi-Fi driver for kernel $(uname -r)...${NC}"
+    for ddir in /usr/src/8188eu-*; do
+        [ -d "$ddir" ] || continue
+        dver="$(basename "$ddir" | sed 's/^8188eu-//')"
+        sudo python3 "$SCRIPT_DIR/patch_driver.py" "$ddir" || true
+        sudo dkms remove -m 8188eu -v "$dver" -k "$(uname -r)" 2>/dev/null || true
+        sudo dkms install -m 8188eu -v "$dver" -k "$(uname -r)" && sudo modprobe 8188eu 2>/dev/null || echo -e "${YELLOW}[WARN] 8188eu DKMS build failed for $(uname -r)${NC}"
+        break
+    done
 fi
 
 # K. Arabic Keyboard

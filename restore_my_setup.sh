@@ -326,8 +326,8 @@ REQUIRED_PACKAGES=(
     psmisc python dnsmasq hostapd iw sddm ananicy-cpp gammastep
 )
 
-# Only queue Realtek 8188eu USB Wi-Fi DKMS driver when that exact USB dongle is attached
-if command -v lsusb >/dev/null 2>&1 && lsusb | grep -qiE "0bda:(8179|0179)"; then
+# Only queue Realtek 8188eu USB Wi-Fi DKMS driver when an RTL8188EU/EUS dongle (TP-Link TL-WN722N v2/v3 or Realtek) is attached
+if command -v lsusb >/dev/null 2>&1 && lsusb | grep -qiE "0bda:(8179|0179)|2357:010c"; then
     REQUIRED_PACKAGES+=(8188eu-dkms-git)
 fi
 

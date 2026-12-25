@@ -505,6 +505,104 @@ static int cfg80211_rtw_set_wiphy_params(struct wiphy *wiphy, u32 changed)
 
         print("  - Applied Linux 7.0+ cfg80211_ops compatibility patches")
 
+    # Patch 6: Linux 7.4+ cfg80211_ops key callbacks (bool pairwise -> enum nl80211_key_type key_type)
+    if "enum nl80211_key_type key_type" not in content:
+        old_add_74 = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+\t, bool pairwise
+#endif
+\t, const u8 *mac_addr, struct key_params *params)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        new_add_74 = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+\t, enum nl80211_key_type key_type
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+\t, bool pairwise
+#endif
+\t, const u8 *mac_addr, struct key_params *params)
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+\tbool pairwise = (key_type == NL80211_KEYTYPE_PAIRWISE);
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+
+        old_get_74 = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+\t, bool pairwise
+#endif
+\t, const u8 *mac_addr, void *cookie
+\t, void (*callback)(void *cookie, struct key_params *))
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        new_get_74 = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+\t, enum nl80211_key_type key_type
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+\t, bool pairwise
+#endif
+\t, const u8 *mac_addr, void *cookie
+\t, void (*callback)(void *cookie, struct key_params *))
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+\tbool pairwise = (key_type == NL80211_KEYTYPE_PAIRWISE);
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+
+        old_del_74 = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+\t\t\t\tint link_id,
+#endif
+\t\t\t\tu8 key_index, bool pairwise, const u8 *mac_addr)
+#else\t/* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
+\t\t\t\tu8 key_index, const u8 *mac_addr)
+#endif /* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+        new_del_74 = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+\t\t\t\tint link_id,
+\t\t\t\tu8 key_index, enum nl80211_key_type key_type, const u8 *mac_addr)
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) || defined(COMPAT_KERNEL_RELEASE)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+\t\t\t\tint link_id,
+#endif
+\t\t\t\tu8 key_index, bool pairwise, const u8 *mac_addr)
+#else\t/* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
+\t\t\t\tu8 key_index, const u8 *mac_addr)
+#endif /* (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 37)) */
+{
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+\tbool pairwise = (key_type == NL80211_KEYTYPE_PAIRWISE);
+#endif
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+\tstruct net_device *ndev = wdev ? wdev_to_ndev(wdev) : NULL;
+\tif (!ndev) return -EINVAL;
+#endif"""
+
+        applied_74 = False
+        if old_add_74 in content:
+            content = content.replace(old_add_74, new_add_74, 1)
+            applied_74 = True
+        if old_get_74 in content:
+            content = content.replace(old_get_74, new_get_74, 1)
+            applied_74 = True
+        if old_del_74 in content:
+            content = content.replace(old_del_74, new_del_74, 1)
+            applied_74 = True
+        if applied_74:
+            print("  - Applied Linux 7.4+ nl80211_key_type compatibility patches")
+
     with open(filepath, 'w', encoding='utf-8') as f:
         f.write(content)
     print("Patching completed.")
@@ -704,6 +802,54 @@ struct sha256_state_rtk"""
             content = content.replace("(unsigned char *)ph->tag", "(unsigned char *)(ph + 1)")
             print("  - Replaced ph->tag with (ph + 1) in rtw_br_ext.c")
             with open(br_ext_path, 'w', encoding='utf-8') as f:
+                f.write(content)
+
+    # 6. Patch os_intfs.c (ndo_do_ioctl removed in Linux 7.4 -> use ndo_eth_ioctl)
+    os_intfs_path = find_file(target_dir, "os_intfs.c", ["os_dep/linux"])
+    if os_intfs_path:
+        print(f"Patching {os_intfs_path}...")
+        with open(os_intfs_path, 'r', encoding='utf-8', errors='ignore') as f:
+            content = f.read()
+        changed = False
+        old_chk = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 29))
+\tif (dev->netdev_ops == NULL)
+\t\treturn NOTIFY_DONE;
+
+\tif (dev->netdev_ops->ndo_do_ioctl == NULL)
+\t\treturn NOTIFY_DONE;
+
+\tif (dev->netdev_ops->ndo_do_ioctl != rtw_ioctl)"""
+        new_chk = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+\tif (dev->netdev_ops == NULL)
+\t\treturn NOTIFY_DONE;
+
+\tif (dev->netdev_ops->ndo_eth_ioctl == NULL)
+\t\treturn NOTIFY_DONE;
+
+\tif (dev->netdev_ops->ndo_eth_ioctl != rtw_ioctl)
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 29))
+\tif (dev->netdev_ops == NULL)
+\t\treturn NOTIFY_DONE;
+
+\tif (dev->netdev_ops->ndo_do_ioctl == NULL)
+\t\treturn NOTIFY_DONE;
+
+\tif (dev->netdev_ops->ndo_do_ioctl != rtw_ioctl)"""
+        if old_chk in content and "dev->netdev_ops->ndo_eth_ioctl" not in content:
+            content = content.replace(old_chk, new_chk, 1)
+            changed = True
+        old_op = "\t.ndo_do_ioctl = rtw_ioctl,"
+        new_op = """#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0))
+\t.ndo_eth_ioctl = rtw_ioctl,
+#else
+\t.ndo_do_ioctl = rtw_ioctl,
+#endif"""
+        if old_op in content and ".ndo_eth_ioctl = rtw_ioctl" not in content:
+            content = content.replace(old_op, new_op, 1)
+            changed = True
+        if changed:
+            print("  - Applied Linux 7.4+ ndo_eth_ioctl compatibility patch to os_intfs.c")
+            with open(os_intfs_path, 'w', encoding='utf-8') as f:
                 f.write(content)
 
 def main():
