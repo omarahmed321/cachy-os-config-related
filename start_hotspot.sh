@@ -134,19 +134,46 @@ fi
 # --- Cleanup Trap ---
 cleanup() {
     echo -e "\n${YELLOW}[*] Shutting down hotspot and restoring interface...${NC}"
-    if systemctl is-active NetworkManager &>/dev/null; then
+    if [ "${USE_CREATE_AP:-false}" = true ]; then
+        create_ap --stop "$WIFI_INT" 2>/dev/null || true
+        killall -TERM hostapd dnsmasq create_ap haveged 2>/dev/null || true
+        sleep 1
+        killall -9 hostapd dnsmasq create_ap haveged 2>/dev/null || true
+        rm -rf /tmp/create_ap."${WIFI_INT}".conf.* 2>/dev/null || true
+    elif systemctl is-active NetworkManager &>/dev/null; then
         nmcli connection down Hotspot 2>/dev/null || true
         nmcli connection delete Hotspot 2>/dev/null || true
         nmcli device disconnect "$WIFI_INT" 2>/dev/null || true
     else
-        killall -9 hostapd dnsmasq create_ap haveged 2>/dev/null || true
+        create_ap --stop "$WIFI_INT" 2>/dev/null || true
+        killall -TERM hostapd dnsmasq create_ap haveged 2>/dev/null || true
     fi
-    # Re-enable Wi-Fi Power Saving for power efficiency
-    iw dev "$WIFI_INT" set power_save on 2>/dev/null || true
+    # Re-enable Wi-Fi Power Saving for power efficiency (skip on 8188eu USB APs)
+    if [ "${WIFI_DRIVER:-}" != "8188eu" ]; then
+        iw dev "$WIFI_INT" set power_save on 2>/dev/null || true
+    fi
     echo -e "${GREEN}[+] Hotspot stopped successfully.${NC}"
     exit 0
 }
 trap cleanup SIGINT SIGTERM SIGHUP EXIT
+
+# --- Detect Wi-Fi Driver & Disable USB Autosuspend ---
+WIFI_DRIVER=$(basename "$(readlink -f "/sys/class/net/${WIFI_INT}/device/driver" 2>/dev/null)" 2>/dev/null || echo "")
+echo -e "Detected Wi-Fi Driver: ${GREEN}${WIFI_DRIVER:-unknown}${NC}"
+
+# Keep USB Wi-Fi adapters awake so they never randomly disconnect during Hotspot
+USB_DEV_DIR=$(readlink -f "/sys/class/net/${WIFI_INT}/device/.." 2>/dev/null || true)
+if [ -n "$USB_DEV_DIR" ] && [ -f "$USB_DEV_DIR/power/control" ]; then
+    echo "on" > "$USB_DEV_DIR/power/control" 2>/dev/null || true
+    [ -f "$USB_DEV_DIR/power/autosuspend" ] && echo "-1" > "$USB_DEV_DIR/power/autosuspend" 2>/dev/null || true
+fi
+
+# Ensure UFW (if active) allows DHCP, DNS & forwarding on the hotspot interface
+if command -v ufw &>/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
+    ufw allow in on "$WIFI_INT" to any port 67 proto udp comment 'Hotspot DHCP' &>/dev/null || true
+    ufw allow in on "$WIFI_INT" to any port 53 comment 'Hotspot DNS' &>/dev/null || true
+    ufw route allow in on "$WIFI_INT" comment 'Hotspot internet forwarding' &>/dev/null || true
+fi
 
 # --- Optimize Wi-Fi Driver for Maximum Range / Power ---
 echo -e "${CYAN}[*] Disabling Wi-Fi Power Saving and setting txpower to MAX...${NC}"
@@ -156,7 +183,10 @@ iw dev "$WIFI_INT" set txpower limit 3000 2>/dev/null || true
 iw reg set EG 2>/dev/null || true
 
 # --- Launch Hotspot ---
-if systemctl is-active NetworkManager &>/dev/null; then
+# Note: Realtek 8188eu DKMS driver fails wpa_supplicant AP mode in NetworkManager,
+# so route 8188eu directly to create_ap (hostapd) for instant, reliable WPA2 AP mode.
+USE_CREATE_AP=false
+if [ "$WIFI_DRIVER" != "8188eu" ] && systemctl is-active NetworkManager &>/dev/null; then
     echo -e "${GREEN}[+] Launching Native NetworkManager Hotspot...${NC}"
     # Delete old hotspot connection profile if exists to prevent profile pollution
     nmcli connection delete Hotspot &>/dev/null || true
@@ -171,9 +201,14 @@ if systemctl is-active NetworkManager &>/dev/null; then
     else
         echo -e "${RED}[!] Native NetworkManager hotspot failed. Falling back to create_ap...${NC}"
     fi
+elif [ "$WIFI_DRIVER" = "8188eu" ]; then
+    echo -e "${CYAN}[*] Realtek 8188eu detected — using hostapd/create_ap mode directly for reliability.${NC}"
+    if systemctl is-active NetworkManager &>/dev/null; then
+        nmcli device set "$WIFI_INT" managed no 2>/dev/null || true
+    fi
 fi
 
-# --- Fallback to create_ap / linux-wifi-hotspot ---
+# --- Fallback / Primary create_ap (linux-wifi-hotspot) ---
 if ! command -v create_ap &>/dev/null; then
     echo -e "${YELLOW}[*] 'create_ap' helper is missing. Attempting auto-installation...${NC}"
     if command -v pacman &>/dev/null; then
@@ -186,9 +221,19 @@ if ! command -v create_ap &>/dev/null; then
 fi
 
 if command -v create_ap &>/dev/null; then
-    echo -e "${GREEN}[+] Launching fallback create_ap hotspot...${NC}"
-    # Terminate conflicting hostapd/dnsmasq instances
-    killall -9 hostapd dnsmasq create_ap haveged 2>/dev/null || true
+    USE_CREATE_AP=true
+    echo -e "${GREEN}[+] Launching clean create_ap (hostapd) hotspot...${NC}"
+    # Cleanly stop previous create_ap instance first so iptables rules & /tmp dirs never duplicate
+    create_ap --stop "$WIFI_INT" 2>/dev/null || true
+    killall -TERM hostapd create_ap 2>/dev/null || true
+    sleep 1
+    killall -9 hostapd create_ap 2>/dev/null || true
+    rm -rf /tmp/create_ap."${WIFI_INT}".conf.* /tmp/create_ap.all.lock 2>/dev/null || true
+    # Reset interface state cleanly before hostapd starts
+    ip addr flush dev "$WIFI_INT" 2>/dev/null || true
+    ip link set "$WIFI_INT" down 2>/dev/null || true
+    iw dev "$WIFI_INT" set type managed 2>/dev/null || true
+    ip link set "$WIFI_INT" up 2>/dev/null || true
     create_ap --no-virt --ieee80211n "$WIFI_INT" "$INTERNET_INT" "$SSID" "$PASSPHRASE"
 else
     echo -e "${RED}[ERROR] Neither NetworkManager Hotspot nor create_ap fallback could be executed.${NC}"

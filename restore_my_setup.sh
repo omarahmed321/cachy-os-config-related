@@ -416,9 +416,10 @@ fi
 
 
 if [[ "$opt_helper_scripts" =~ ^[Yy]$ ]]; then
-# --- CONFIGURE NETWORKMANAGER TO MANAGE WLAN0 (Required for native Hotspot) ---
+# --- CONFIGURE NETWORKMANAGER TO MANAGE WLAN0 (Required for native Hotspot on non-8188eu cards) ---
 if [ -f /etc/NetworkManager/NetworkManager.conf ]; then
-    if grep -q "unmanaged-devices=interface-name:wlan0" /etc/NetworkManager/NetworkManager.conf; then
+    WLAN_DRV=$(basename "$(readlink -f /sys/class/net/wlan0/device/driver 2>/dev/null)" 2>/dev/null || echo "")
+    if [ "$WLAN_DRV" != "8188eu" ] && grep -q "unmanaged-devices=interface-name:wlan0" /etc/NetworkManager/NetworkManager.conf; then
         echo -e "${CYAN}Removing wlan0 block from NetworkManager.conf to allow native Hotspot...${NC}"
         sudo sed -i 's/unmanaged-devices=interface-name:wlan0/# unmanaged-devices=interface-name:wlan0/' /etc/NetworkManager/NetworkManager.conf
         if systemctl is-active --quiet NetworkManager; then
@@ -5292,6 +5293,16 @@ if [ -d "${SRC_DIRS[0]}" ]; then
         sudo dkms add -m 8188eu -v "$DRIVER_VER" || true
         if sudo dkms install -m 8188eu -v "$DRIVER_VER"; then
             echo -e "${GREEN}[OK] RTL8188EUS USB Wi-Fi driver patched and installed successfully via DKMS!${NC}"
+            # Disable USB selective suspend / power management to prevent sudden disconnects in AP/hotspot mode
+            sudo tee /etc/modprobe.d/8188eu.conf >/dev/null << 'RTWEOF'
+options 8188eu rtw_power_mgnt=0 rtw_enusbss=0 rtw_ips_mode=0
+RTWEOF
+            sudo tee /etc/udev/rules.d/99-tplink-wn722n-power.rules >/dev/null << 'UDEVEOF'
+# Keep TP-Link TL-WN722N / Realtek RTL8188EU USB Wi-Fi awake (prevents sudden USB disconnects during hotspot)
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="2357", ATTR{idProduct}=="010c", ATTR{power/control}="on", ATTR{power/autosuspend}="-1"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="0bda", ATTR{idProduct}=="8179", ATTR{power/control}="on", ATTR{power/autosuspend}="-1"
+UDEVEOF
+            sudo udevadm control --reload-rules 2>/dev/null || true
         else
             echo -e "${RED}[ERROR] Failed to compile and install RTL8188EUS USB Wi-Fi driver via DKMS.${NC}"
         fi
