@@ -223,8 +223,13 @@ fi
 if command -v create_ap &>/dev/null; then
     USE_CREATE_AP=true
     echo -e "${GREEN}[+] Launching clean create_ap (hostapd) hotspot...${NC}"
-    # Cleanly stop previous create_ap instance first so iptables rules & /tmp dirs never duplicate
+    # Cleanly stop any previous create_ap instance and WAIT for its cleanup to finish
+    # (prevents old cleanup from flushing 192.168.12.1 right after the new instance adds it!)
     create_ap --stop "$WIFI_INT" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        pgrep -x create_ap >/dev/null 2>&1 || break
+        sleep 0.5
+    done
     killall -TERM hostapd create_ap 2>/dev/null || true
     sleep 1
     killall -9 hostapd create_ap 2>/dev/null || true
@@ -234,7 +239,7 @@ if command -v create_ap &>/dev/null; then
     ip link set "$WIFI_INT" down 2>/dev/null || true
     iw dev "$WIFI_INT" set type managed 2>/dev/null || true
     ip link set "$WIFI_INT" up 2>/dev/null || true
-    create_ap --no-virt --ieee80211n "$WIFI_INT" "$INTERNET_INT" "$SSID" "$PASSPHRASE"
+    create_ap --no-virt --no-haveged --ieee80211n "$WIFI_INT" "$INTERNET_INT" "$SSID" "$PASSPHRASE"
 else
     echo -e "${RED}[ERROR] Neither NetworkManager Hotspot nor create_ap fallback could be executed.${NC}"
     echo -e "${YELLOW}[*] Please make sure NetworkManager or linux-wifi-hotspot is installed.${NC}"
