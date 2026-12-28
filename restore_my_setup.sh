@@ -2477,6 +2477,7 @@ if command -v code &>/dev/null; then
         jdinhlife.gruvbox
         pkief.material-icon-theme
         prettier.prettier-vscode
+        redhat.java
         undefined_publisher.wallbash
         usernamehw.errorlens
     )
