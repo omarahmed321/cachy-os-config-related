@@ -59,90 +59,9 @@ EOF
     fi
 fi
 
-# 3. Bootloader safety (NEVER modify /etc/default/limine, timeout, or run limine-update automatically;
-#    only upgrade Limine's Windows Boot Manager entry from direct EFI chainload -> native UEFI efi_boot_entry
-#    when supported, preventing Windows reboot/recovery loops and BitLocker PCR4 triggers on dual-boot machines)
-echo -e "${CYAN}[3/5] Checking bootloader config & preserving dual-boot entries...${NC}"
-LIMINE_CONF=""
-for cand in /boot/limine.conf /boot/limine/limine.conf /boot/efi/limine.conf /efi/limine.conf; do
-    if sudo test -f "$cand" 2>/dev/null; then
-        LIMINE_CONF="$cand"
-        break
-    fi
-done
-
-if [ -d /sys/firmware/efi ] && [ -n "$LIMINE_CONF" ] && command -v efibootmgr >/dev/null 2>&1; then
-    WIN_EFI_LABEL="$(efibootmgr 2>/dev/null | sed -n 's/^Boot[0-9A-Fa-f]\{4\}\*[[:space:]]\+\(Windows Boot Manager\).*/\1/p' | head -n1 || true)"
-    ESP_ROOT="$(dirname "$LIMINE_CONF")"
-    [ "$(basename "$ESP_ROOT")" = "limine" ] && ESP_ROOT="$(dirname "$ESP_ROOT")"
-    LIMINE_EFI="$(sudo find "$ESP_ROOT" -maxdepth 4 -type f \( -iname "limine_x64.efi" -o -iname "BOOTX64.EFI" \) 2>/dev/null | while IFS= read -r f; do
-        if sudo grep -qa "efi_boot_entry" "$f" 2>/dev/null; then
-            echo "$f"
-            break
-        fi
-    done || true)"
-    if [ -n "$WIN_EFI_LABEL" ] \
-       && [ -n "$LIMINE_EFI" ] \
-       && sudo grep -q "Windows Boot Manager" "$LIMINE_CONF" 2>/dev/null; then
-        sudo python3 - "$LIMINE_CONF" "$WIN_EFI_LABEL" << 'PYEOF'
-from pathlib import Path
-import re, shutil, sys
-
-conf = Path(sys.argv[1])
-label = sys.argv[2]
-with conf.open("r", encoding="utf-8", newline="") as f:
-    lines = f.read().splitlines(keepends=True)
-
-out = []
-i = 0
-changed = 0
-while i < len(lines):
-    line = lines[i]
-    if re.match(r"^\s*/+Windows Boot Manager\s*$", line):
-        # Collect this entry's block until next entry header or blank line
-        block = [line]
-        j = i + 1
-        while j < len(lines) and not re.match(r"^\s*/", lines[j]) and lines[j].strip() != "":
-            block.append(lines[j])
-            j += 1
-        block_text = "".join(block)
-        if re.search(r"^\s*protocol:\s*(?:efi|efi_chainload|uefi)\s*$", block_text, re.MULTILINE):
-            # Preserve header and any comment lines; replace protocol/path with efi_boot_entry
-            eol = "\r\n" if block[0].endswith("\r\n") else "\n"
-            new_block = [block[0]]
-            indent = "\t"
-            for bl in block[1:]:
-                m = re.match(r"^(\s*)(protocol|path|image_path)\s*:", bl)
-                if m:
-                    indent = m.group(1) or "\t"
-                    continue
-                new_block.append(bl)
-            new_block.append(f"{indent}protocol: efi_boot_entry{eol}")
-            new_block.append(f"{indent}entry: {label}{eol}")
-            out.extend(new_block)
-            changed += 1
-        else:
-            out.extend(block)
-        i = j
-    else:
-        out.append(line)
-        i += 1
-
-if changed > 0:
-    new_text = "".join(out)
-    # Sanity-check rewritten config before touching ESP (must remain non-empty and keep Linux entries)
-    if new_text.strip() and re.search(r"^\s*/[^\n]+", new_text, re.MULTILINE):
-        bak = Path(str(conf) + ".bak_pre_winfix")
-        if not bak.exists():
-            shutil.copy2(conf, bak)
-        tmp = Path(str(conf) + ".tmp_winfix")
-        with tmp.open("w", encoding="utf-8", newline="") as f:
-            f.write(new_text)
-        tmp.replace(conf)
-        print(f"    [OK] Upgraded {changed} Windows Boot Manager entry to native UEFI efi_boot_entry (fixes reboot/recovery loop).")
-PYEOF
-    fi
-fi
+# 3. Bootloader safety (NEVER modify /etc/default/limine, /boot/limine.conf, or run limine-update automatically;
+#    direct `protocol: efi` boots Windows without forcing a warm reboot that conflicts with ASUS/UEFI FastBoot)
+echo -e "${CYAN}[3/5] Preserving bootloader config & dual-boot entries (untouched for safety)...${NC}"
 
 # 4. CPU performance profile (when power-profiles-daemon is available)
 echo -e "${CYAN}[4/5] Setting responsive CPU performance profile...${NC}"
